@@ -212,6 +212,12 @@ button:active:enabled {
 	font-size: clamp(16px, 2.8vmin, 22px);
 	padding: 0.25em 0.4em;
 }
+.next-level .primary,
+.next-level .secondary {
+	min-height: 48px;
+	font-size: clamp(16px, 2.8vmin, 22px);
+	padding: 0.25em 0.35em;
+}
 .modes {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
@@ -1446,10 +1452,10 @@ aside {
 	}
 	.complete .five {
 		margin-bottom: 0;
-		width: min(80%, 42cqh);
+		width: min(70%, 36cqh);
 	}
 	.complete .actions {
-		gap: 8px;
+		gap: 6px;
 	}
 	.complete .title-card {
 		font-size: clamp(22px, 8cqh, 36px);

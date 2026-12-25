@@ -53,6 +53,12 @@ const modeLabels: Record<Mode, { title: string; ages: string }> = {
 	hard: { title: "Hard", ages: "Ages 9+" },
 };
 
+function nextMode(mode: Mode): Mode | null {
+	if (mode === "easy") return "medium";
+	if (mode === "medium") return "hard";
+	return null;
+}
+
 function Trail({
 	collected,
 	resolved,
@@ -454,19 +460,19 @@ function App() {
 			return next;
 		});
 	}
-	function start() {
+	function start(startMode: Mode = mode) {
 		replay.current?.close();
-		const shownIds = current?.shown[mode] ?? [];
-		const nextAdventure = createAdventure(adventure, mode, shownIds);
+		setMode(startMode);
+		const shownIds = current?.shown[startMode] ?? [];
+		const nextAdventure = createAdventure(adventure, startMode, shownIds);
 		send({ type: "start", adventure: nextAdventure });
 		rememberShown(
-			mode,
+			startMode,
 			nextAdventure.assignments.map((assignment) => assignment.questionId),
 		);
 	}
 	function play() {
-		if (!adventure) start();
-		else if (done === 5) replay.current?.showModal();
+		if (!adventure || done === 5) replay.current?.showModal();
 		else {
 			if (mode !== adventure.mode) {
 				const nextAdventure = retuneAdventure(
@@ -482,6 +488,10 @@ function App() {
 			}
 			send({ type: "resume" });
 		}
+	}
+	function playNextLevel() {
+		const upcoming = nextMode(adventure?.mode ?? mode);
+		if (upcoming) start(upcoming);
 	}
 
 	const onTimeout = useCallback(() => {
@@ -541,6 +551,10 @@ function App() {
 	const end = screen === "complete";
 	const success =
 		end || Boolean(rewarded) || (screen === "flowers" && gardenStars === 5);
+	const firstStart = !adventure;
+	const upcoming = nextMode(adventure?.mode ?? mode);
+	const startTitle = firstStart ? "Ready to play?" : "Play again?";
+	const startConfirm = firstStart ? "Play" : "Play again";
 
 	return (
 		<>
@@ -607,10 +621,29 @@ function App() {
 										))}
 									</fieldset>
 								)}
-								<button type="button" className="primary" onClick={play}>
-									<Icon name="play" />{" "}
-									{!adventure ? "Play" : done === 5 ? "Play again" : "Continue"}
-								</button>
+								{end && upcoming ? (
+									<div className="menu next-level">
+										<button
+											type="button"
+											className="primary"
+											onClick={playNextLevel}
+										>
+											Play {modeLabels[upcoming].title}
+										</button>
+										<button type="button" className="secondary" onClick={play}>
+											Play again
+										</button>
+									</div>
+								) : (
+									<button type="button" className="primary" onClick={play}>
+										<Icon name="play" />{" "}
+										{!adventure
+											? "Play"
+											: done === 5
+												? "Play again"
+												: "Continue"}
+									</button>
+								)}
 								{end && garden}
 								{menu}
 							</div>
@@ -847,12 +880,13 @@ function App() {
 			</dialog>
 			<dialog ref={replay} aria-labelledby="again" aria-describedby="confirm">
 				<div className="dialog-title">
-					<h2 id="again">Play again?</h2>
+					<h2 id="again">{startTitle}</h2>
 					{sound}
 				</div>
 				<p id="confirm">
-					Start a new adventure with five new stars to find? Your garden will
-					keep the flowers you earned.
+					{firstStart
+						? `Start a ${modeLabels[mode].title} adventure with five stars to find?`
+						: "Start a new adventure with five new stars to find? Your garden will keep the flowers you earned."}
 				</p>
 				<div className="options">
 					<button
@@ -862,8 +896,8 @@ function App() {
 					>
 						Cancel
 					</button>
-					<button type="button" className="primary" onClick={start}>
-						Play again
+					<button type="button" className="primary" onClick={() => start()}>
+						{startConfirm}
 					</button>
 				</div>
 			</dialog>

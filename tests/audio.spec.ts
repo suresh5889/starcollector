@@ -74,6 +74,13 @@ async function enterName(page: Page, name = "Maya") {
 	}
 }
 
+async function confirmFirstPlay(page: Page) {
+	const dialog = page.getByRole("dialog", { name: "Ready to play?" });
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(dialog).toBeHidden();
+}
+
 function state(page: Page) {
 	return page.evaluate(() => window.meter.state());
 }
@@ -102,7 +109,21 @@ test("each activation sounds once; cues follow the game transitions", async ({
 	await page.evaluate(() => window.meter.notes.splice(0));
 	await press("Easy, Ages 3–5");
 	const opening = [60, 64, 67, 74, 67];
-	await press("Play", opening);
+	await press("Play");
+	await page
+		.getByRole("dialog", { name: "Ready to play?" })
+		.getByRole("button", { name: "Play", exact: true })
+		.click();
+	const startNotes = await page.evaluate(() => window.meter.notes.splice(0));
+	expect(startNotes.length, "Play").toBe(1 + 2 * opening.length);
+	expect(startNotes[1].at - startNotes[0].at).toBeGreaterThanOrEqual(0.05);
+	expect(startNotes[1].at - startNotes[0].at).toBeLessThan(0.2);
+	expect(
+		startNotes
+			.slice(1)
+			.filter((_, i) => i % 2 === 0)
+			.map((n) => Math.round(69 + 12 * Math.log2(n.hz / 440))),
+	).toEqual(opening);
 	await expect
 		.poll(() => page.evaluate(() => window.meter.peak()))
 		.toBeGreaterThan(0.09);
@@ -156,6 +177,7 @@ test("mute persists; music resumes once, and never plays while hidden", async ({
 	await enterName(page);
 	await expect(toggle).toHaveAttribute("aria-pressed", "true");
 	await page.getByRole("button", { name: "Play", exact: true }).press("Enter");
+	await confirmFirstPlay(page);
 	expect(await state(page)).toBe("idle");
 	await toggle.press("Enter");
 	await expect.poll(() => state(page)).toBe("running");
