@@ -142,7 +142,7 @@ for (const [width, height] of [
 				}
 				if (q.category === "counting" && q.items) {
 					await expect(page.locator(".stimulus button")).toHaveCount(
-						Number(q.correct),
+						q.items.filter((item) => item !== "+").length,
 					);
 					await page.locator(".stimulus button").first().tap();
 					await expect(page.locator(".stimulus small")).toHaveText("1");
@@ -178,6 +178,12 @@ for (const [width, height] of [
 			await tap("My garden");
 			await expect(page.locator(".bed .bloom")).toHaveCount(15);
 			await tap("Back");
+			await tap("Home");
+			await tap("My garden");
+			await expect(page.locator(".bed .bloom")).toHaveCount(15);
+			await expect(page.locator(".badge")).toContainText("5 / 5 stars");
+			await tap("Back");
+			await tap("Home");
 			await tap("Play again");
 			await checkLayout(page);
 			await tap("Cancel");
@@ -194,6 +200,13 @@ for (const [width, height] of [
 			expect(next.assignments.map((a) => a.questionId)).not.toEqual(
 				original.assignments.map((a) => a.questionId),
 			);
+			const firstIds = new Set(original.assignments.map((a) => a.questionId));
+			expect(next.assignments.every((a) => !firstIds.has(a.questionId))).toBe(
+				true,
+			);
+			await tap("Home");
+			await tap("My garden");
+			await expect(page.locator(".bed .bloom")).toHaveCount(15);
 			await expect(page.getByAltText("Maya in sunny yellow")).toBeVisible();
 			expect(errors).toEqual([]);
 		});

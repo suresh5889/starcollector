@@ -12,6 +12,8 @@ export const resultsKey = "star-collector:results";
 export const currentProfileKey = "star-collector:current-profile";
 export const topCount = 5;
 
+export type ShownByMode = Record<Mode, string[]>;
+
 export type Profile = {
 	id: string;
 	name: string;
@@ -19,7 +21,38 @@ export type Profile = {
 	save: Save;
 	bestScore: number | null;
 	bestTimeMs: number | null;
+	shown: ShownByMode;
+	gardenStars: number;
 };
+
+export function emptyShown(): ShownByMode {
+	return { easy: [], medium: [], hard: [] };
+}
+
+function readShown(value: unknown): ShownByMode {
+	const shown = emptyShown();
+	if (!value || typeof value !== "object") return shown;
+	const data = value as Partial<Record<Mode, unknown>>;
+	for (const mode of modes) {
+		const ids = data[mode];
+		if (!Array.isArray(ids)) continue;
+		shown[mode] = [
+			...new Set(
+				ids.filter(
+					(id): id is string => typeof id === "string" && Boolean(id.trim()),
+				),
+			),
+		];
+	}
+	return shown;
+}
+
+function readGardenStars(value: unknown, save: Save): number {
+	const collected = save.adventure?.collectedStarIds.length ?? 0;
+	if (typeof value === "number" && Number.isInteger(value) && value >= 0)
+		return Math.min(5, Math.max(value, collected));
+	return collected;
+}
 
 export type ProfileStore = {
 	schemaVersion: 1;
@@ -69,6 +102,13 @@ export function restoreStore(raw: string | null): ProfileStore {
 			if (!id || seen.has(id) || !name || !isGender(entry.gender)) continue;
 			seen.add(id);
 			const save = restore(JSON.stringify(entry.save ?? null));
+			const shown = readShown(entry.shown);
+			const adventure = save.adventure;
+			if (adventure && shown[adventure.mode].length === 0) {
+				shown[adventure.mode] = adventure.assignments.map(
+					(assignment) => assignment.questionId,
+				);
+			}
 			profiles.push({
 				id,
 				name,
@@ -79,6 +119,8 @@ export function restoreStore(raw: string | null): ProfileStore {
 				},
 				bestScore: readBest(entry.bestScore),
 				bestTimeMs: readBest(entry.bestTimeMs),
+				shown,
+				gardenStars: readGardenStars(entry.gardenStars, save),
 			});
 		}
 		return { schemaVersion: 1, profiles };
@@ -176,6 +218,8 @@ export function createProfile(
 		save: { ...save, characterId: characterForGender(gender) },
 		bestScore: null,
 		bestTimeMs: null,
+		shown: emptyShown(),
+		gardenStars: save.adventure?.collectedStarIds.length ?? 0,
 	};
 }
 

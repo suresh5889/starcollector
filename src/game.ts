@@ -38,21 +38,83 @@ function sequential(ids: number[]): boolean {
 	return ids.every((id, i) => id === i + 1 && id <= stars.length);
 }
 
+function pickQuestion(
+	prefer: ReturnType<typeof questionsFor>,
+	fallback: ReturnType<typeof questionsFor>,
+	used: Set<string>,
+	category?: (typeof categories)[number],
+	avoid?: Set<string>,
+) {
+	const match = (pool: ReturnType<typeof questionsFor>, skipAvoid: boolean) =>
+		pool.find(
+			(q) =>
+				!used.has(q.id) &&
+				(!category || q.category === category) &&
+				(!skipAvoid || !avoid?.has(q.id)),
+		);
+	return (
+		match(prefer, true) ??
+		match(prefer, false) ??
+		match(fallback, true) ??
+		match(fallback, false)
+	);
+}
+
+export function unusedQuestionIds(
+	mode: Mode,
+	shownIds: readonly string[] = [],
+): string[] {
+	const shown = new Set(shownIds);
+	return questionsFor(mode)
+		.map((q) => q.id)
+		.filter((id) => !shown.has(id));
+}
+
+export function nextShownIds(
+	mode: Mode,
+	shownIds: readonly string[],
+	assignedIds: readonly string[],
+): string[] {
+	const bankIds = questionsFor(mode).map((q) => q.id);
+	const known = new Set(bankIds);
+	const previous = shownIds.filter((id) => known.has(id));
+	const unused = bankIds.filter((id) => !previous.includes(id));
+	const cycle = unused.length === 0 ? [] : previous;
+	return [...new Set([...cycle, ...assignedIds.filter((id) => known.has(id))])];
+}
+
 export function createAdventure(
 	previous: Adventure | null,
 	mode: Mode = previous?.mode ?? "easy",
+	shownIds: readonly string[] = [],
 ): Adventure {
-	const pool = shuffle(questionsFor(mode));
-	const picks = categories.map(
-		(category) =>
-			pool.find((q) => q.category === category) as (typeof pool)[number],
+	const all = questionsFor(mode);
+	const unusedIds = new Set(unusedQuestionIds(mode, shownIds));
+	const cycling = unusedIds.size === 0;
+	const prefer = shuffle(
+		cycling ? all : all.filter((question) => unusedIds.has(question.id)),
 	);
-	// At least one new question even if the random source repeats exactly.
-	const extra = pool.find(
-		(q) =>
-			!picks.includes(q) &&
-			!previous?.assignments.some((a) => a.questionId === q.id),
-	);
+	const fallback = shuffle(all);
+	const avoid = new Set(previous?.assignments.map((a) => a.questionId) ?? []);
+	const used = new Set<string>();
+	const picks = categories.map((category) => {
+		const question = pickQuestion(prefer, fallback, used, category, avoid);
+		if (!question) throw new Error("Not enough questions");
+		used.add(question.id);
+		return question;
+	});
+	const unusedByCategory = categories.map((category) => ({
+		category,
+		left: prefer.filter((q) => q.category === category && !used.has(q.id))
+			.length,
+	}));
+	unusedByCategory.sort((a, b) => b.left - a.left);
+	const extraCategory = unusedByCategory.find(
+		(entry) => entry.left > 0,
+	)?.category;
+	const extra =
+		pickQuestion(prefer, fallback, used, extraCategory, avoid) ??
+		pickQuestion(prefer, fallback, used, undefined, avoid);
 	if (!extra) throw new Error("Not enough questions");
 	return {
 		mode,

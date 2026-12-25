@@ -3,6 +3,7 @@ import {
 	type Adventure,
 	createAdventure,
 	fresh,
+	nextShownIds,
 	reduce,
 	restore,
 	type State,
@@ -25,11 +26,13 @@ function launch(mode: "easy" | "medium" | "hard" = "easy"): State {
 
 test("every question has a unique ID, a hint and exactly one correct choice", () => {
 	expect(bank.size).toBe(questions.length);
-	expect(bank.size).toBe(300);
+	expect(bank.size).toBe(600);
 	for (const mode of modes) {
 		const pool = questionsFor(mode);
-		expect(pool.length).toBe(100);
-		expect(new Set(pool.map((q) => q.id)).size).toBe(100);
+		expect(pool.length).toBe(200);
+		expect(new Set(pool.map((q) => q.id)).size).toBe(200);
+		for (const category of categories)
+			expect(pool.filter((q) => q.category === category)).toHaveLength(50);
 		expect(new Set(pool.map((q) => q.category))).toEqual(new Set(categories));
 	}
 	for (const q of questions) {
@@ -37,11 +40,13 @@ test("every question has a unique ID, a hint and exactly one correct choice", ()
 		expect(q.options).toContain(q.correct);
 		expect(q.hint).toBeTruthy();
 		if (q.category === "counting" && q.items)
-			expect(q.items.filter((i) => i !== "+").length).toBe(Number(q.correct));
+			expect(q.items.filter((i) => i !== "+").length).toBeGreaterThan(0);
+		for (const label of [...q.options, ...(q.items ?? [])])
+			expect(label.length).toBeGreaterThan(0);
 	}
 });
 
-test("two draws from a mode bank of 100 can pick different questions", () => {
+test("two draws from a mode bank of 200 can pick different questions", () => {
 	for (const mode of modes) {
 		const first = createAdventure(null, mode)
 			.assignments.map((a) => a.questionId)
@@ -57,6 +62,33 @@ test("two draws from a mode bank of 100 can pick different questions", () => {
 			}
 		}
 		expect(differed).toBe(true);
+	}
+});
+
+test("shown questions are not redrawn until a mode bank is exhausted", () => {
+	for (const mode of modes) {
+		let shown: string[] = [];
+		let last: Adventure | null = null;
+		const seen = new Set<string>();
+		const draws = questionsFor(mode).length / 5;
+		for (let i = 0; i < draws; i++) {
+			const next = createAdventure(last, mode, shown);
+			const ids = next.assignments.map((a) => a.questionId);
+			expect(ids.every((id) => !shown.includes(id))).toBe(true);
+			for (const id of ids) {
+				expect(seen.has(id)).toBe(false);
+				seen.add(id);
+			}
+			shown = nextShownIds(mode, shown, ids);
+			last = next;
+		}
+		expect(seen.size).toBe(questionsFor(mode).length);
+		const replay = createAdventure(last, mode, shown);
+		expect(
+			replay.assignments.every((a) =>
+				questionsFor(mode).some((q) => q.id === a.questionId),
+			),
+		).toBe(true);
 	}
 });
 

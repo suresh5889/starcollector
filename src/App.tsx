@@ -9,7 +9,7 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { Challenge } from "./Challenge";
-import { createAdventure, fresh, reduce, stars } from "./game";
+import { createAdventure, fresh, nextShownIds, reduce, stars } from "./game";
 import { Art, Explorer, FlowerBed, Icon, Plant, Sparkles } from "./Pictures";
 import {
 	characterForGender,
@@ -130,6 +130,8 @@ function App() {
 	const collected = adventure?.collectedStarIds ?? [];
 	const resolved = adventure?.resolvedStarIds ?? [];
 	const count = collected.length;
+	const gardenStars = Math.max(current?.gardenStars ?? 0, count);
+	const gardenCollected = stars.filter((star) => star <= gardenStars);
 	const done = resolved.length;
 	const star = rewarded ?? missed ?? done + 1;
 	const [unsaved, warn] = useState(false);
@@ -169,7 +171,16 @@ function App() {
 			const next: ProfileStore = {
 				schemaVersion: 1,
 				profiles: previous.profiles.map((profile) =>
-					profile.id === currentId ? { ...profile, save } : profile,
+					profile.id === currentId
+						? {
+								...profile,
+								save,
+								gardenStars: Math.max(
+									profile.gardenStars,
+									save.adventure?.collectedStarIds.length ?? 0,
+								),
+							}
+						: profile,
 				),
 			};
 			try {
@@ -401,7 +412,38 @@ function App() {
 
 	function start() {
 		replay.current?.close();
-		send({ type: "start", adventure: createAdventure(adventure, mode) });
+		const shownIds = current?.shown[mode] ?? [];
+		const nextAdventure = createAdventure(adventure, mode, shownIds);
+		send({ type: "start", adventure: nextAdventure });
+		if (!currentId) return;
+		setStore((previous) => {
+			const next: ProfileStore = {
+				schemaVersion: 1,
+				profiles: previous.profiles.map((profile) =>
+					profile.id === currentId
+						? {
+								...profile,
+								shown: {
+									...profile.shown,
+									[mode]: nextShownIds(
+										mode,
+										profile.shown[mode],
+										nextAdventure.assignments.map(
+											(assignment) => assignment.questionId,
+										),
+									),
+								},
+							}
+						: profile,
+				),
+			};
+			try {
+				writeProfileStore(next);
+			} catch {
+				warn(true);
+			}
+			return next;
+		});
 	}
 	function play() {
 		if (!adventure) start();
@@ -465,7 +507,7 @@ function App() {
 				: "Star Challenge";
 	const end = screen === "complete";
 	const success =
-		end || Boolean(rewarded) || (screen === "flowers" && count === 5);
+		end || Boolean(rewarded) || (screen === "flowers" && gardenStars === 5);
 
 	return (
 		<>
@@ -541,7 +583,7 @@ function App() {
 							</div>
 						</div>
 						{end && home}
-						{!end && done === 5 && garden}
+						{!end && (done === 5 || gardenStars > 0) && garden}
 						{sound}
 					</>
 				) : (
@@ -558,7 +600,9 @@ function App() {
 								<Art name="star" />
 								{screen === "challenge"
 									? `Star ${star} of 5`
-									: `${count} / 5 stars`}
+									: screen === "flowers"
+										? `${gardenStars} / 5 stars`
+										: `${count} / 5 stars`}
 							</div>
 						</header>
 						{screen === "garden" && (
@@ -587,7 +631,9 @@ function App() {
 								{!rewarded && !missed && back}
 							</>
 						)}
-						{screen === "flowers" && <FlowerBed collected={collected} lush />}
+						{screen === "flowers" && (
+							<FlowerBed collected={gardenCollected} lush />
+						)}
 					</>
 				)}
 			</main>
@@ -773,7 +819,7 @@ function App() {
 				</div>
 				<p id="confirm">
 					Start a new adventure with five new stars to find? Your garden will
-					start with five buds.
+					keep the flowers you earned.
 				</p>
 				<div className="options">
 					<button
