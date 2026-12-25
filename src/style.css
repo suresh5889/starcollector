@@ -1,0 +1,1166 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: Rules are grouped by screen. Independent screens never share descendants. */
+@font-face {
+	font-family: Nunito;
+	src: url("@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2")
+		format("woff2");
+	font-weight: 200 1000;
+	font-display: swap;
+}
+:root {
+	--brown: #4c2619;
+	--green: #176916;
+	--card: linear-gradient(#fffdf5, #fff1d4);
+	--shadow: 0 3px 0 #c98642, 0 7px 10px #43240750;
+	--drop: drop-shadow(0 5px 3px #492a1736);
+	color: var(--brown);
+	font:
+		900 18px / 1.16 Nunito,
+		sans-serif;
+	background: #bdefff url("./art/meadow.webp") center / cover fixed;
+}
+* {
+	box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p {
+	margin: 0;
+}
+#root {
+	display: grid;
+	place-items: center;
+	min-height: 100dvh;
+	background: #17313245;
+	backdrop-filter: blur(16px);
+}
+img {
+	display: block;
+	user-select: none;
+	pointer-events: none;
+	object-fit: contain;
+}
+h1,
+h2,
+button,
+.badge,
+.tag {
+	font:
+		700 clamp(19px, 3.3vmin, 32px) / 1.08 Fredoka,
+		Nunito,
+		sans-serif;
+}
+h1,
+h2 {
+	text-align: center;
+	outline: none;
+}
+.scene {
+	width: min(100%, max(1000px, 225dvh), 1920px);
+	height: min(100dvh, 1300px);
+	min-height: 320px;
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	container-type: size;
+	background: url("./art/meadow.webp") center / 100% 100% no-repeat;
+}
+button,
+.cream,
+.badge,
+.hint {
+	border: 2px solid #fff7d9;
+	border-radius: 100px;
+	background: var(--card);
+	color: var(--brown);
+	box-shadow: var(--shadow);
+	padding: 0 1em;
+	min-height: 48px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4em;
+}
+button {
+	min-width: 48px;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
+	transition:
+		transform 0.14s ease,
+		filter 0.14s;
+}
+button:disabled {
+	cursor: default;
+	opacity: 1;
+}
+button:focus-visible {
+	outline: 4px solid #35198d;
+	outline-offset: 4px;
+	box-shadow: 0 0 0 9px white;
+}
+@media (hover: hover) {
+	button:hover:enabled {
+		filter: brightness(1.04);
+		transform: translateY(-3px);
+	}
+}
+button:active:enabled {
+	transform: scale(0.96);
+}
+.icon,
+.secondary img,
+.badge img {
+	width: 1.14em;
+	height: 1.14em;
+	flex: none;
+}
+.secondary img,
+.badge img {
+	width: 1.4em;
+	height: 1.4em;
+}
+.secondary,
+.round,
+.badge {
+	font-size: clamp(18px, 3vmin, 28px);
+	min-height: clamp(48px, 8vmin, 78px);
+	padding: 0.35em 0.85em;
+}
+.round {
+	border-radius: 40%;
+	width: clamp(48px, 8vmin, 78px);
+	aspect-ratio: 1;
+	padding: 0;
+	flex: none;
+}
+.round .icon {
+	width: 57%;
+	height: 57%;
+}
+.primary {
+	background: linear-gradient(#49ac09 0%, #228204 36%, #176d0a 85%, #258d10);
+	border: clamp(3px, 0.5vmin, 6px) solid #fff7bd;
+	color: white;
+	font-size: clamp(25px, 5.2vmin, 52px);
+	height: clamp(58px, 12.5vmin, 118px);
+	padding: 0 0.62em;
+	text-shadow: 0 3px 1px #145307;
+	box-shadow:
+		inset 0 4px 4px #cbff6b94,
+		inset 0 -4px 4px #114c0240,
+		0 4px #90501a,
+		0 9px 12px #39230b61;
+}
+.primary .icon {
+	height: 0.96em;
+	width: 0.96em;
+	filter: drop-shadow(0 3px 1px #145307);
+}
+.intro {
+	position: absolute;
+	inset: 0 11% 1% 42%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-direction: column;
+	gap: 4cqh;
+}
+.intro h1 {
+	width: min(100%, 68cqh);
+	filter: var(--drop);
+}
+.intro h1 img {
+	width: 100%;
+}
+.actions {
+	width: min(86%, 48cqh);
+	min-width: min(100%, 244px);
+	display: grid;
+	gap: clamp(12px, 2.5vmin, 26px);
+}
+.actions .secondary {
+	font-size: clamp(18px, 3.5vmin, 34px);
+	padding: 0.4em 0.5em;
+}
+.explorer {
+	position: absolute;
+	height: min(81%, 60cqw);
+	left: 28%;
+	bottom: 9%;
+	translate: -50%;
+	pointer-events: none;
+}
+.explorer::before,
+.spot::before {
+	position: absolute;
+	content: "";
+	inset: 94% 12% -4%;
+	background: radial-gradient(ellipse, #452600ab, transparent 72%);
+}
+.explorer img {
+	height: 100%;
+	filter: drop-shadow(3px 5px 3px #6f350d44);
+}
+.jump img {
+	animation: jump 0.65s ease-out;
+}
+.welcome > .garden-link,
+.complete > .round,
+.challenge > .back,
+.garden > .garden-link {
+	position: absolute;
+	bottom: 4%;
+	right: 3%;
+}
+.complete > .round {
+	top: 3%;
+	left: 3%;
+	right: auto;
+	bottom: auto;
+}
+.welcome > .garden-link,
+.challenge > .back {
+	left: 3%;
+	right: auto;
+}
+.welcome > .garden-link {
+	bottom: auto;
+	top: 3%;
+}
+
+/* The path, explorer and nodes have distinct compositions for each orientation. */
+.garden {
+	background-image: url("./art/trail.webp");
+}
+header {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	position: absolute;
+	inset: 3% 3% auto;
+}
+.sign {
+	position: absolute;
+	left: 50%;
+	translate: -50%;
+	width: min(52cqw, 55cqh);
+	height: min(16cqh, 16cqw);
+	padding: 0 7%;
+	background: url("./art/sign.webp") center / 100% 100% no-repeat;
+	filter: var(--drop);
+	font-size: min(5.4cqmin, 52px);
+	display: grid;
+	place-content: center;
+	line-height: 0.95;
+	text-shadow: 0 2px #fff1bd86;
+}
+.garden .explorer {
+	left: 21%;
+	bottom: 13%;
+	height: 46%;
+	max-height: 45cqw;
+}
+.node {
+	position: absolute;
+	width: clamp(48px, 14cqmin, 160px);
+	aspect-ratio: 1;
+	translate: -50% -60%;
+	background: none;
+	border: none;
+	box-shadow: none;
+	padding: 0;
+	isolation: isolate;
+}
+.node:nth-child(1) {
+	top: 83%;
+	left: 43%;
+}
+.node:nth-child(2) {
+	top: 68%;
+	left: 63%;
+}
+.node:nth-child(3) {
+	top: 54%;
+	left: 37%;
+}
+.node:nth-child(4) {
+	top: 41.5%;
+	left: 60%;
+}
+.node:nth-child(5) {
+	top: 29%;
+	left: 41%;
+}
+.stone {
+	position: absolute;
+	width: 108%;
+	height: 52%;
+	object-fit: fill;
+	bottom: -1%;
+	filter: drop-shadow(1px 5px 3px #4e2f128f);
+}
+.token {
+	position: absolute;
+	width: 76%;
+	bottom: 29%;
+	filter: drop-shadow(0 2px 0 #fffbea) drop-shadow(0 3px 3px #9652128f);
+}
+.Ready .token {
+	width: 95%;
+	filter: drop-shadow(0 0 3px white) drop-shadow(0 0 10px #ffed3b)
+		drop-shadow(0 0 12px #fff8aa);
+	animation: pulse 1.8s ease-in-out infinite;
+}
+.Locked .token {
+	filter: grayscale(0.92) sepia(0.5) brightness(0.75)
+		drop-shadow(0 2px 1px #fffcdf);
+}
+.node .icon {
+	position: absolute;
+	width: 33%;
+	height: 33%;
+	top: 23%;
+	color: #fffae8;
+	filter: drop-shadow(0 2px 1px #49200999);
+}
+.Collected .icon {
+	color: var(--green);
+	filter: drop-shadow(0 2px 1px #fffad8);
+}
+.node .plant {
+	position: absolute;
+	bottom: 10%;
+	width: 68%;
+	right: 100%;
+	filter: var(--drop);
+}
+.node:nth-child(even) .plant {
+	left: 100%;
+}
+.tag {
+	padding: 0.2em 0.7em 0.26em;
+	position: absolute;
+	top: 80%;
+	border-radius: 50px;
+	background: var(--green);
+	border: 2px solid #fffed6;
+	color: white;
+	box-shadow: 0 3px 5px #41270577;
+	font-size: clamp(16px, 3cqmin, 30px);
+}
+
+/* Puzzles use an uncluttered clearing, so only the countable objects appear. */
+.challenge:has(.stimulus button),
+.flowers {
+	background-image: url("./art/clearing.webp");
+}
+.challenge .explorer {
+	left: 21%;
+	height: min(64%, 53cqw);
+	bottom: 10%;
+}
+.puzzle {
+	position: absolute;
+	inset: 23% 9% 2% 35%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-direction: column;
+	gap: 3cqmin;
+}
+.question,
+.choices,
+.feedback {
+	width: min(100%, 88cqh);
+}
+.question {
+	padding: 2.8cqmin 1.6cqmin;
+	border-radius: clamp(18px, 3cqmin, 32px);
+	flex-direction: column;
+	gap: 2cqmin;
+}
+h2 {
+	font-size: clamp(22px, 4.4vmin, 42px);
+}
+.choices,
+.stimulus {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 2cqmin;
+}
+.stimulus {
+	gap: 1cqmin;
+	font-size: clamp(26px, 6cqmin, 56px);
+}
+.stimulus > *,
+.stimulus button {
+	width: clamp(48px, min(11cqh, 9cqw), 108px);
+	aspect-ratio: 1;
+	display: grid;
+	place-items: center;
+	position: relative;
+	background: none;
+	border: 0;
+	box-shadow: none;
+	padding: 0;
+}
+.stimulus img,
+.stimulus .shape {
+	height: 92%;
+	width: 92%;
+	position: absolute;
+}
+.stimulus small,
+.options .icon {
+	position: absolute;
+	right: -3%;
+	bottom: 0;
+	font:
+		900 18px / 1 Nunito,
+		sans-serif;
+	background: var(--green);
+	color: white;
+	border: 2px solid #fffad0;
+	width: 1.6em;
+	height: 1.6em;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+}
+.answer {
+	flex: 1;
+	border-radius: clamp(16px, 3cqmin, 32px);
+	height: min(26cqh, 18cqw);
+	font-size: clamp(40px, 10cqmin, 96px);
+	padding: 0;
+	position: relative;
+}
+.answer img,
+.answer .shape {
+	position: absolute;
+	width: 78%;
+	height: 78%;
+	filter: drop-shadow(0 3px 1px #784a2336);
+}
+.answer.retry {
+	background: #ffdbdf;
+	border-color: #fff2f3;
+}
+.words .answer {
+	font-size: clamp(19px, 4.6cqmin, 46px);
+}
+.shape {
+	display: block;
+	background:
+		radial-gradient(circle at 38% 25%, #ffffff5e, transparent 50%), #1383ef;
+	box-shadow: inset 0 -4px 0 #0002;
+	border-radius: 50%;
+}
+.answer .shape,
+.stimulus .shape {
+	aspect-ratio: 1;
+	width: auto;
+	max-width: 76%;
+	height: auto;
+	max-height: 76%;
+	inset: 0;
+	margin: auto;
+}
+.shape.Red,
+.shape.Triangle {
+	background-color: #f22731;
+}
+.shape.Yellow,
+.shape.Square {
+	background-color: #ffcd12;
+}
+.shape.Square {
+	border-radius: 14%;
+}
+.shape.Triangle {
+	border-radius: 0;
+	clip-path: polygon(50% 3%, 100% 94%, 0 94%);
+}
+.feedback {
+	height: 10cqmin;
+	min-height: 52px;
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+}
+.hint {
+	background: linear-gradient(#ffd8de, #ffb7c6);
+	border-color: #fff0dd;
+	padding: 0.5em 0.9em;
+	font-size: clamp(17px, 3cqmin, 28px);
+	border-radius: 24px;
+}
+.hint img {
+	width: 1.4em;
+}
+.prize {
+	display: grid;
+	gap: 3cqmin;
+	place-items: center;
+}
+.reward {
+	position: relative;
+	height: 27cqmin;
+	animation: jump 0.5s ease-out;
+}
+.reward img {
+	height: 100%;
+	filter: drop-shadow(0 0 12px #fff6a8);
+}
+.reward .plant {
+	position: absolute;
+	bottom: 0;
+	left: 85%;
+	height: 60%;
+	filter: var(--drop);
+}
+.prize h2 {
+	font-size: min(7cqmin, 78px);
+	color: var(--brown);
+	paint-order: stroke fill;
+	-webkit-text-stroke: 0.17em #fff7db;
+	filter: var(--drop);
+}
+.prize .primary {
+	min-width: 90%;
+}
+
+/* Garden and celebration */
+.flowers .explorer {
+	height: 52%;
+	bottom: 28%;
+	left: 50%;
+}
+.bed {
+	position: absolute;
+	bottom: 5%;
+	left: 50%;
+	translate: -50%;
+	display: flex;
+	align-items: end;
+	justify-content: space-evenly;
+	width: min(86%, 110cqh);
+}
+.spot {
+	width: 18%;
+	position: relative;
+}
+.spot img {
+	width: 100%;
+	height: 23cqmin;
+	filter: var(--drop);
+}
+.spot:nth-child(even) {
+	translate: 0 -24%;
+}
+.complete .intro {
+	gap: 2cqh;
+}
+.complete .intro h1 {
+	width: min(93%, 61cqh);
+}
+.five {
+	display: flex;
+	width: min(90%, 53cqh);
+	margin-bottom: 2cqh;
+}
+.five img {
+	width: 20%;
+	filter: drop-shadow(0 0 5px #fff4bc) drop-shadow(0 3px 2px #7740068c);
+}
+.five img:nth-child(even) {
+	translate: 0 -12%;
+}
+.five img:nth-child(3) {
+	translate: 0 -18%;
+	scale: 1.12;
+}
+.complete .explorer {
+	height: min(62%, 52cqw);
+	bottom: 24%;
+	left: 26%;
+}
+.complete .bed {
+	left: 26%;
+	width: 38%;
+	bottom: 4%;
+}
+.complete .spot img {
+	height: 14cqmin;
+}
+
+dialog {
+	width: min(92vw, 520px);
+	border: 5px solid #fff9e4;
+	border-radius: 32px;
+	padding: clamp(14px, 4vmin, 32px);
+	background: var(--card);
+	box-shadow: var(--shadow);
+	color: var(--brown);
+	text-align: center;
+}
+dialog::backdrop {
+	background: #23130b69;
+	backdrop-filter: blur(6px);
+}
+dialog p {
+	margin-top: 1em;
+	font-size: clamp(17px, 2.5vmin, 22px);
+}
+dialog h2 {
+	font-size: clamp(23px, 4vmin, 34px);
+}
+.options {
+	display: flex;
+	gap: 4%;
+	margin-top: clamp(14px, 3vmin, 24px);
+}
+.options button {
+	flex: 1;
+	padding: 0;
+	font-size: clamp(17px, 3.6vmin, 24px);
+	height: auto;
+}
+.options [aria-pressed] {
+	flex-direction: column;
+	position: relative;
+	border-radius: 20px;
+	padding: 0.65em 0.1em;
+	background: #ffedcc;
+	border: 3px solid #ffc674;
+	box-shadow: none;
+}
+.options [aria-pressed="true"] {
+	border-color: var(--green);
+	background: #dff9bd;
+}
+.options img {
+	height: min(30dvh, 46vw, 235px);
+	max-width: 96%;
+}
+.options .icon {
+	top: 5%;
+	right: 5%;
+	padding: 3px;
+}
+dialog .primary {
+	min-height: 54px;
+	height: auto;
+	font-size: clamp(18px, 5.4vw, 25px);
+}
+dialog > .primary {
+	margin: clamp(16px, 3vmin, 28px) auto 0;
+	width: 64%;
+}
+aside {
+	position: fixed;
+	bottom: 0;
+	background: #fff7db;
+	padding: 3px 8px;
+	font-size: 14px;
+	border-radius: 8px;
+	pointer-events: none;
+}
+
+.sparkles {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.sparkles i {
+	position: absolute;
+	width: 3cqmin;
+	aspect-ratio: 1;
+	background: white;
+	clip-path: polygon(
+		50% 0%,
+		64% 36%,
+		100% 50%,
+		64% 64%,
+		50% 100%,
+		36% 64%,
+		0% 50%,
+		36% 36%
+	);
+	animation: shine 2.1s infinite alternate;
+}
+.sparkles i:nth-child(odd) {
+	background: #ffdf32;
+	animation-delay: -1.5s;
+}
+.sparkles i:nth-child(1) {
+	left: 6%;
+	top: 42%;
+}
+.sparkles i:nth-child(2) {
+	left: 35%;
+	top: 25%;
+}
+.sparkles i:nth-child(3) {
+	left: 26%;
+	top: 9%;
+}
+.sparkles i:nth-child(4) {
+	left: 13%;
+	top: 65%;
+}
+.sparkles i:nth-child(5) {
+	right: 9%;
+	top: 38%;
+}
+.sparkles i:nth-child(6) {
+	right: 16%;
+	top: 59%;
+}
+.sparkles i:nth-child(7) {
+	right: 47%;
+	top: 65%;
+}
+.sparkles i:nth-child(8) {
+	right: 21%;
+	top: 15%;
+}
+.node .sparkles {
+	inset: -45% -35% 16%;
+}
+.node .sparkles i {
+	width: 10%;
+}
+@keyframes pulse {
+	50% {
+		transform: translateY(-6%) scale(1.06);
+	}
+}
+@keyframes shine {
+	0% {
+		opacity: 0.4;
+		scale: 0.6;
+	}
+	100% {
+		opacity: 1;
+		scale: 1.1;
+	}
+}
+@keyframes jump {
+	0%,
+	100% {
+		translate: 0;
+	}
+	50% {
+		translate: 0 -7%;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#root *,
+	#root *::before,
+	#root *::after {
+		animation: none;
+		transition: none;
+	}
+}
+
+@media (max-aspect-ratio: 1 / 1) {
+	.scene {
+		background-image: url("./art/meadow-tall.webp");
+		min-height: 480px;
+	}
+	.intro {
+		inset: 5% 0 6%;
+		justify-content: space-between;
+		gap: 0;
+	}
+	.intro h1 {
+		width: min(82%, 45cqh);
+	}
+	.explorer {
+		left: 48%;
+		bottom: 12%;
+		height: min(49%, 110cqw);
+	}
+	.actions {
+		width: min(80%, 41cqh);
+		min-width: 245px;
+		gap: clamp(12px, 1.8cqh, 24px);
+	}
+	.primary {
+		height: clamp(58px, 8.8cqh, 104px);
+		font-size: min(8cqw, 4.2cqh);
+	}
+	.actions .secondary {
+		font-size: clamp(18px, min(5.4cqw, 2.85cqh), 30px);
+		min-height: clamp(48px, 6cqh, 80px);
+	}
+	.welcome > .garden-link {
+		top: 1%;
+		left: 2%;
+		font-size: 16px;
+	}
+	.welcome:has(> .garden-link) .intro {
+		top: 10%;
+	}
+	.welcome:has(> .garden-link) h1 {
+		width: min(78%, 39cqh);
+	}
+	.garden {
+		background-image: url("./art/trail-tall.webp");
+	}
+	header {
+		inset: 2% 4% auto;
+	}
+	.badge,
+	.round,
+	.secondary {
+		font-size: clamp(17px, 4.3cqw, 26px);
+		min-height: clamp(48px, 6.1cqh, 74px);
+	}
+	.round {
+		width: clamp(48px, 6.1cqh, 74px);
+	}
+	.sign {
+		width: min(84cqw, 34cqh);
+		height: 12cqh;
+		top: max(52px, 6.6cqh);
+		font-size: clamp(20px, 3.8cqh, 46px);
+		padding: 0 15%;
+	}
+	.garden .explorer {
+		left: 16%;
+		height: min(27cqh, 41cqw);
+		bottom: 8%;
+	}
+	.garden > .garden-link {
+		bottom: 3%;
+	}
+	.node {
+		width: clamp(52px, min(20cqw, 11.5cqh), 144px);
+	}
+	.node:nth-child(1) {
+		left: 44%;
+	}
+	.node:nth-child(2) {
+		left: 68%;
+	}
+	.node:nth-child(3) {
+		left: 34%;
+	}
+	.node:nth-child(4) {
+		left: 64%;
+	}
+	.node:nth-child(5) {
+		left: 38%;
+		top: 30%;
+	}
+	.node .plant {
+		width: 60%;
+		right: 95%;
+	}
+	.node:nth-child(even) .plant {
+		left: 95%;
+	}
+	.tag {
+		font-size: clamp(15px, 4cqw, 23px);
+	}
+	.challenge:has(.stimulus button),
+	.flowers {
+		background-size: cover;
+	}
+	.puzzle {
+		inset: 23% 4% auto;
+		gap: 2.3cqh;
+	}
+	.choices,
+	.question,
+	.feedback {
+		width: min(100%, 69cqh);
+	}
+	.question {
+		padding: 2.4cqh 2cqw;
+	}
+	h2 {
+		font-size: clamp(21px, min(6cqw, 3.5cqh), 36px);
+	}
+	.stimulus > *,
+	.stimulus button {
+		width: clamp(48px, 14cqw, 9cqh);
+	}
+	.stimulus {
+		font-size: 7cqw;
+	}
+	.answer {
+		height: min(34cqw, 17cqh);
+		font-size: min(14cqw, 9cqh);
+	}
+	.words .answer {
+		font-size: clamp(19px, 6.2cqw, 38px);
+	}
+	.feedback {
+		height: auto;
+	}
+	.hint {
+		font-size: clamp(17px, 4.7cqw, 25px);
+	}
+	.challenge .explorer {
+		left: 54%;
+		height: 42%;
+		bottom: -15%;
+	}
+	.challenge:has(.feedback:empty):not(:has(.stimulus)) .explorer {
+		height: 56%;
+		bottom: -16%;
+	}
+	.challenge .back {
+		bottom: 3%;
+	}
+	.challenge.success .explorer {
+		bottom: -2%;
+		height: 34%;
+	}
+	.prize {
+		gap: 2cqh;
+	}
+	.reward {
+		height: 17cqh;
+	}
+	.prize h2 {
+		font-size: min(10cqw, 6cqh);
+	}
+	.prize .primary {
+		width: 100%;
+	}
+	.flowers .explorer {
+		bottom: 23%;
+		height: min(50cqh, 94cqw);
+	}
+	.flowers .bed {
+		width: 97%;
+		bottom: 9%;
+	}
+	.flowers .spot img {
+		height: 21cqw;
+	}
+	.complete .intro {
+		top: 6%;
+		gap: 0;
+		justify-content: flex-start;
+	}
+	.complete .intro h1 {
+		width: min(80cqw, 40cqh);
+	}
+	.five {
+		width: min(78cqw, 34cqh);
+		margin: 1.5cqh 0;
+	}
+	.complete .actions {
+		margin-top: auto;
+	}
+	.complete .explorer {
+		left: 50%;
+		height: 34%;
+		bottom: 27%;
+	}
+	.complete .bed {
+		width: min(92%, 57cqh);
+		left: 50%;
+		bottom: 22%;
+	}
+	.complete .spot img {
+		height: 10cqh;
+	}
+}
+@media (max-height: 650px) and (orientation: portrait) {
+	.intro {
+		top: 3%;
+		bottom: 4%;
+	}
+	.sign {
+		height: 10cqh;
+		top: 50px;
+		width: 39cqh;
+		padding: 0 14%;
+	}
+	.node:nth-child(5) {
+		top: 31%;
+	}
+	.challenge .explorer {
+		height: 34%;
+		bottom: -14%;
+	}
+	.challenge .back {
+		padding: 0 0.65em;
+	}
+	.puzzle {
+		gap: 1.8cqh;
+	}
+	.question {
+		padding: 1.7cqh 1cqw;
+	}
+	.complete .bed {
+		bottom: max(26%, 132px);
+	}
+	.complete .intro {
+		top: 4%;
+		bottom: 3%;
+	}
+	.complete .explorer {
+		height: 31%;
+		bottom: 30%;
+	}
+	.challenge:has(.feedback:empty):not(:has(.stimulus)) .explorer {
+		height: 52%;
+		bottom: -17%;
+	}
+}
+@media (aspect-ratio > 1 / 1) and (max-height: 540px) {
+	.intro {
+		inset: 0 8% 1% 42%;
+		gap: 2.5cqh;
+	}
+	.intro h1 {
+		width: min(98%, 62cqh);
+	}
+	.primary,
+	.actions .secondary {
+		height: clamp(48px, 13cqh, 60px);
+		min-height: 48px;
+		padding: 0.2em 0.45em;
+	}
+	.primary {
+		font-size: clamp(22px, 6cqh, 30px);
+	}
+	.sign {
+		width: min(46cqw, 68cqh);
+		font-size: clamp(20px, 5.4cqh, 30px);
+	}
+	.tag {
+		font-size: 14px;
+		padding: 0.1em 0.45em;
+	}
+	.garden > .garden-link,
+	.challenge > .back {
+		bottom: 5%;
+	}
+	.puzzle {
+		inset: 21% 5% 1% 34%;
+		gap: 2.6cqh;
+	}
+	.question,
+	.choices,
+	.feedback {
+		width: min(100%, 120cqh);
+	}
+	.question {
+		padding: 1.5cqh 1cqh;
+		gap: 1.2cqh;
+	}
+	.question h2 {
+		font-size: clamp(18px, 5.2cqh, 24px);
+	}
+	.answer {
+		height: min(23cqh, 16cqw);
+	}
+	.hint {
+		font-size: 16px;
+		padding: 0.35em 0.7em;
+	}
+	.challenge .explorer {
+		bottom: 20%;
+	}
+	.prize .primary {
+		min-width: 200px;
+	}
+	.prize h2 {
+		font-size: 9cqh;
+	}
+	.complete .intro h1 {
+		width: 52cqh;
+	}
+	.complete .five {
+		width: 45cqh;
+	}
+	.options img {
+		height: min(28dvh, 145px);
+	}
+	.options [aria-pressed] {
+		padding: 0.3em;
+	}
+}
+@media (aspect-ratio > 1 / 1) and (max-width: 700px) {
+	.badge {
+		font-size: 16px;
+		padding: 0.3em 0.55em;
+		gap: 0.2em;
+		white-space: nowrap;
+	}
+	.sign {
+		width: min(39cqw, 63cqh);
+		font-size: min(4cqw, 5.8cqh);
+		padding: 0 6%;
+	}
+	.garden .explorer {
+		left: 17%;
+	}
+	.garden > .garden-link {
+		padding: 0.35em 0.5em;
+	}
+}
+@media (1 / 1 < aspect-ratio < 3 / 2) {
+	.garden .explorer {
+		left: 15.5%;
+		height: 40%;
+	}
+}
+
+.scene > .sound {
+	position: absolute;
+	inset: 3% 3% auto auto;
+}
+.sound[aria-pressed="true"] {
+	background: #ffdfd9;
+}
+.tools,
+.dialog-title {
+	display: flex;
+	align-items: center;
+	gap: clamp(10px, 1.7vmin, 18px);
+}
+.dialog-title {
+	justify-content: space-between;
+}
+.dialog-title .sound {
+	width: 48px;
+	min-height: 48px;
+}
+@media (max-aspect-ratio: 1 / 1) {
+	.scene > .sound {
+		top: 1.5%;
+	}
+}
+@media (max-width: 500px), (1 / 1 < aspect-ratio < 3 / 2),
+	(orientation: landscape) and (max-width: 760px) {
+	.tools .back {
+		padding: 0;
+		aspect-ratio: 1;
+		border-radius: 40%;
+	}
+	.tools .back span {
+		display: none;
+	}
+}
+@media (max-height: 360px) {
+	dialog {
+		padding: 10px 16px;
+	}
+	.options {
+		margin-top: 10px;
+	}
+	dialog > .primary {
+		margin-top: 10px;
+	}
+}

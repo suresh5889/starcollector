@@ -1,1 +1,52 @@
-# starcollector
+# Nila’s Star Collector · Rainbow Garden
+
+## Play
+
+Extract the ZIP first. Open **`dist/index.html`** in a current desktop browser. It is the whole game, including illustrations, fonts, styles and scripts. No installation or internet connection is needed. The `index.html` at the project root is the development entry point, not the portable game.
+
+For reliable saving, or if your browser or file viewer restricts local HTML, serve `dist` on localhost. For example, from the extracted folder:
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
+```
+
+Open `http://127.0.0.1:8000` and return using the same address and browser profile. No accounts, ads, analytics, backend or remote assets.
+
+Choose an explorer, press **Play**, then follow the one **Ready** star. Tap pictures in counting puzzles to mark the order you counted them. A wrong answer gives a hint and unlimited retries. Each correct answer grows one flower; press **Continue** after each star. **My garden** shows your flowers and buds. After the fifth star, confirm **Play again** for a new draw, or cancel to keep the garden. Buttons work with touch, mouse, Tab, Enter and Space. System reduced-motion settings are respected.
+
+Sound stays off until the first button press, then a short original loop plays. Every button makes a soft click. Wrong answers, stars, the finish and a new adventure each have their own cue. The speaker button mutes everything and remembers that choice under `nila-star-collector:muted`. Audio pauses when the page is hidden.
+
+The game saves only the chosen explorer and current adventure under `nila-star-collector:v1` in browser local storage. On reload, **Continue** restores the map or the exact unfinished question. After completion, Welcome offers **Play again** and **My garden**. Saves do not sync across browsers, origins or devices. Private browsing, file URLs and storage settings can limit persistence. If storage throws, a notice appears and the game continues in memory. Closing the tab then loses unsaved progress.
+
+## Develop and verify
+
+Use Node.js 22.12+ or a newer supported LTS version with npm. Run from this folder:
+
+```sh
+npm install             # or npm ci for the locked versions
+npm run dev             # open the address printed by Vite
+```
+
+In a second terminal:
+
+```sh
+npm test                 # Vitest: draws, retries, validation, awards and replay
+npm run lint             # Biome formatting and lint checks
+npm run build            # type-check, then regenerate dist/index.html
+npx playwright install chromium
+npm run test:browser     # tests the production build on a temporary local port
+npm run preview          # optional: try the build in a browser
+```
+
+With Google Chrome installed, `BROWSER_CHANNEL=chrome npm run test:browser` on macOS/Linux works instead of downloading Chromium. The browser suite exercises touch across phone, tablet and desktop viewports, keyboard play, reduced motion, save recovery, replay, rapid clicks, minimum button sizes, local-only loading, cue timing, remembered mute and pausing while the page is hidden. These are browser simulations, not physical-device tests. The music is composed in `src/sound.ts`; `src/SoundControl.tsx` starts it on a user gesture and keeps one loop.
+
+## Add a question
+
+1. Append an entry to `questions` in `src/questions.ts` with a new permanent ID, one existing category (`colour`, `shape`, `counting` or `pattern`), a short `prompt`, exactly three distinct `options`, a `correct` string matching one option, and a gentle `hint`. The option strings are stable IDs and accessible names; do not rename existing ones without a save migration.
+2. Optionally supply `items` in display order. Counting objects become tappable; `+` separates groups. Include only the exact requested objects. Patterns can end with `?`.
+3. `src/Pictures.tsx` maps picture labels to local images or CSS shapes. For a new illustration, add a WebP in `src/art` and map the label if it is not already recognised. Counting answers use text. For a new word or letter question, also include its ID in the text or word choice logic in `src/Challenge.tsx`.
+4. Run the checks above and inspect the new prompt at narrow and landscape sizes. The generator in `src/game.ts` automatically includes new entries in the draw. If stored IDs or options are incompatible, the validator resets the save.
+
+## Assets
+
+The illustrated backgrounds, title, characters and sprites are bundled locally. The screen controls are HTML buttons, not a clickable mockup. See `THIRD-PARTY-NOTICES.txt` for the React, React DOM, Scheduler, Fredoka and Nunito licenses. Keep those notices with the game when redistributing.
