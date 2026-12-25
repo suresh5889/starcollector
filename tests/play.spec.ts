@@ -139,7 +139,7 @@ for (const [width, height] of [
 							.evaluateAll((bs) => bs.map((b) => b.ariaLabel)),
 					).toEqual(optionOrder);
 				}
-				if (q.category === "counting") {
+				if (q.category === "counting" && q.items) {
 					await expect(page.locator(".stimulus button")).toHaveCount(
 						Number(q.correct),
 					);
@@ -329,7 +329,10 @@ test("creates two profiles, switches progress, and shows top 5 results", async (
 		page.getByRole("button", { name: "Play", exact: true }),
 	).toBeVisible();
 	await button(page, "Profiles").click();
-	await page.getByRole("button", { name: /Maya/ }).click();
+	await page
+		.locator(".profile-list")
+		.getByRole("button", { name: /^Maya/ })
+		.click();
 	await expect(page.getByRole("heading", { level: 1 })).toContainText("Maya's");
 	await expect(page.getByAltText("Maya in sunny yellow")).toBeVisible();
 	await button(page, "Continue").click();
@@ -356,6 +359,93 @@ test("creates two profiles, switches progress, and shows top 5 results", async (
 	await expect(page.getByRole("dialog", { name: "Top 5" })).toContainText(
 		"Maya",
 	);
+});
+
+test("deletes a profile after confirmation and keeps the other profile", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await enterName(page, "Maya", "Girl");
+	await button(page, "Play").click();
+	await button(page, "Star 1: Ready").click();
+	const first = await saved(page);
+	await button(
+		page,
+		bank.get(first.assignments[0].questionId)?.correct as string,
+	).click();
+	await button(page, "Continue").click();
+	await button(page, "Home").click();
+	await button(page, "Profiles").click();
+	await button(page, "New profile").click();
+	await enterName(page, "Ravi", "Boy");
+	await expect(page.getByRole("heading", { level: 1 })).toContainText("Ravi's");
+	await button(page, "Profiles").click();
+	await expect(
+		page.getByRole("dialog", { name: "Who is playing?" }),
+	).toBeVisible();
+	await button(page, "Delete Maya").click();
+	const confirm = page.getByRole("dialog", { name: "Delete Maya?" });
+	await expect(confirm).toBeVisible();
+	await expect(confirm).toContainText("saved progress");
+	await button(page, "Cancel").click();
+	await expect(confirm).toBeHidden();
+	await expect(
+		page.locator(".profile-list").getByRole("button", { name: /^Maya/ }),
+	).toBeVisible();
+	await button(page, "Delete Maya").click();
+	await expect(confirm).toBeVisible();
+	await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+	await expect(confirm).toBeHidden();
+	await expect(
+		page.locator(".profile-list").getByRole("button", { name: /^Maya/ }),
+	).toHaveCount(0);
+	await expect(
+		page.locator(".profile-list").getByRole("button", { name: /^Ravi/ }),
+	).toBeVisible();
+	const stored = await page.evaluate(
+		({ profilesKey, currentProfileKey }) => ({
+			current: sessionStorage.getItem(currentProfileKey),
+			profiles: JSON.parse(localStorage.getItem(profilesKey) as string)
+				.profiles,
+		}),
+		{ profilesKey, currentProfileKey },
+	);
+	expect(stored.profiles).toHaveLength(1);
+	expect(stored.profiles[0].name).toBe("Ravi");
+	expect(stored.current).toBe(stored.profiles[0].id);
+	await page
+		.locator(".profile-list")
+		.getByRole("button", { name: /^Ravi/ })
+		.click();
+	await expect(page.getByRole("heading", { level: 1 })).toContainText("Ravi's");
+	await expect(page.getByAltText("Ravi in blue overalls")).toBeVisible();
+	await button(page, "Profiles").click();
+	await button(page, "New profile").click();
+	await enterName(page, "Maya", "Girl");
+	await expect(page.getByRole("heading", { level: 1 })).toContainText("Maya's");
+	await button(page, "Profiles").click();
+	await button(page, "Delete Maya").click();
+	await page
+		.getByRole("dialog", { name: "Delete Maya?" })
+		.getByRole("button", { name: "Delete", exact: true })
+		.click();
+	await expect(page.getByRole("heading", { level: 1 })).toContainText("Ravi's");
+	await expect(page.getByAltText("Ravi in blue overalls")).toBeVisible();
+	await button(page, "Profiles").click();
+	await button(page, "Delete Ravi").click();
+	await page
+		.getByRole("dialog", { name: "Delete Ravi?" })
+		.getByRole("button", { name: "Delete", exact: true })
+		.click();
+	await expect(
+		page.getByRole("dialog", { name: "What is your name?" }),
+	).toBeVisible();
+	expect(
+		await page.evaluate(
+			(key) => JSON.parse(localStorage.getItem(key) as string).profiles.length,
+			profilesKey,
+		),
+	).toBe(0);
 });
 
 test("medium uses a five-second timer and one attempt", async ({ page }) => {

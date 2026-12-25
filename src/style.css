@@ -836,6 +836,12 @@ dialog > .primary {
 	gap: 10px;
 	margin-top: clamp(14px, 3vmin, 24px);
 }
+.profile-row {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 8px;
+	align-items: stretch;
+}
 .profile-list button {
 	justify-content: flex-start;
 	gap: 0.7em;
@@ -860,6 +866,15 @@ dialog > .primary {
 	font:
 		800 14px / 1.1 Nunito,
 		sans-serif;
+}
+.delete-profile {
+	min-width: 48px;
+	padding: 0.35em 0.7em;
+	font-size: clamp(15px, 2.6vmin, 18px);
+	border-radius: 18px;
+}
+.delete-prompt .options {
+	margin-top: clamp(14px, 3vmin, 24px);
 }
 .profiles-prompt .options,
 .scores-prompt .primary {
@@ -1436,5 +1451,9 @@ aside {
 	}
 	.profile-list button {
 		min-height: 52px;
+	}
+	.delete-profile {
+		min-height: 52px;
+		padding: 0.25em 0.5em;
 	}
 }

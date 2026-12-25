@@ -20,6 +20,7 @@ import {
 } from "./player";
 import {
 	createProfile,
+	deleteProfile,
 	formatTime,
 	type Profile,
 	type ProfileStore,
@@ -143,11 +144,13 @@ function App() {
 		() =>
 			boot.current.store.profiles.length > 0 && boot.current.current === null,
 	);
+	const [pendingDelete, setPendingDelete] = useState<Profile | null>(null);
 	const [mode, setMode] = useState<Mode>(adventure?.mode ?? "easy");
 	const replay = useRef<HTMLDialogElement>(null);
 	const naming = useRef<HTMLDialogElement>(null);
 	const askingGender = useRef<HTMLDialogElement>(null);
 	const profilesDialog = useRef<HTMLDialogElement>(null);
+	const confirmDelete = useRef<HTMLDialogElement>(null);
 	const scoresDialog = useRef<HTMLDialogElement>(null);
 	const nameInput = useRef<HTMLInputElement>(null);
 	const main = useRef<HTMLElement>(null);
@@ -192,8 +195,11 @@ function App() {
 		askingGender.current?.close();
 		if (picking) {
 			profilesDialog.current?.showModal();
+			if (pendingDelete) confirmDelete.current?.showModal();
+			else confirmDelete.current?.close();
 			return;
 		}
+		confirmDelete.current?.close();
 		if (!playerName) return;
 		document.title = `${possessive(playerName)} Star Collector · Rainbow Garden`;
 		const focusTarget =
@@ -209,6 +215,7 @@ function App() {
 		askingForGender,
 		askingName,
 		missed,
+		pendingDelete,
 		picking,
 		playerName,
 		rewarded,
@@ -330,11 +337,54 @@ function App() {
 	}
 
 	function beginCreate() {
+		setPendingDelete(null);
+		confirmDelete.current?.close();
 		setPicking(false);
 		profilesDialog.current?.close();
 		setPendingName("");
 		setDraftName("");
 		setCreating(true);
+	}
+
+	function askDelete(profile: Profile) {
+		setPendingDelete(profile);
+		confirmDelete.current?.showModal();
+	}
+
+	function cancelDelete() {
+		setPendingDelete(null);
+		confirmDelete.current?.close();
+	}
+
+	function removeProfile() {
+		if (!pendingDelete) return;
+		const deletedId = pendingDelete.id;
+		const next = deleteProfile(store, results, deletedId);
+		try {
+			writeProfileStore(next.store);
+			writeResults(next.results);
+		} catch {
+			warn(true);
+		}
+		setStore(next.store);
+		setResults(next.results);
+		setPendingDelete(null);
+		confirmDelete.current?.close();
+		if (deletedId !== currentId) return;
+		const remaining = next.store.profiles[0];
+		if (remaining) {
+			selectProfile(remaining);
+			return;
+		}
+		writeCurrentProfileId("");
+		setCurrentId("");
+		setPicking(false);
+		setCreating(true);
+		setPendingName("");
+		setDraftName("");
+		send({ type: "load", save: fresh });
+		setMode("easy");
+		profilesDialog.current?.close();
 	}
 
 	// Keep browser/phone Back useful without leaving stale adventures in history.
@@ -594,23 +644,35 @@ function App() {
 				<h2 id="ask-profile">Who is playing?</h2>
 				<div className="profile-list">
 					{store.profiles.map((profile) => (
-						<button
-							key={profile.id}
-							type="button"
-							aria-pressed={profile.id === currentId}
-							onClick={() => selectProfile(profile)}
-						>
-							<Art name={`${characterForGender(profile.gender)}-wave`} alt="" />
-							<span>
-								<b>{profile.name}</b>
-								<small>
-									{profile.gender === "boy" ? "Boy" : "Girl"}
-									{profile.bestScore !== null
-										? ` · Best ${profile.bestScore} stars`
-										: ""}
-								</small>
-							</span>
-						</button>
+						<div className="profile-row" key={profile.id}>
+							<button
+								type="button"
+								aria-pressed={profile.id === currentId}
+								onClick={() => selectProfile(profile)}
+							>
+								<Art
+									name={`${characterForGender(profile.gender)}-wave`}
+									alt=""
+								/>
+								<span>
+									<b>{profile.name}</b>
+									<small>
+										{profile.gender === "boy" ? "Boy" : "Girl"}
+										{profile.bestScore !== null
+											? ` · Best ${profile.bestScore} stars`
+											: ""}
+									</small>
+								</span>
+							</button>
+							<button
+								type="button"
+								className="secondary delete-profile"
+								aria-label={`Delete ${profile.name}`}
+								onClick={() => askDelete(profile)}
+							>
+								Delete
+							</button>
+						</div>
 					))}
 				</div>
 				<div className="options">
@@ -628,6 +690,30 @@ function App() {
 					)}
 					<button type="button" className="primary" onClick={beginCreate}>
 						New profile
+					</button>
+				</div>
+			</dialog>
+			<dialog
+				ref={confirmDelete}
+				className="delete-prompt"
+				aria-labelledby="ask-delete"
+				aria-describedby="confirm-delete"
+				onCancel={(event) => {
+					event.preventDefault();
+					cancelDelete();
+				}}
+			>
+				<h2 id="ask-delete">Delete {pendingDelete?.name ?? "this profile"}?</h2>
+				<p id="confirm-delete">
+					This removes {pendingDelete?.name ?? "this profile"} and their saved
+					progress.
+				</p>
+				<div className="options">
+					<button type="button" className="secondary" onClick={cancelDelete}>
+						Cancel
+					</button>
+					<button type="button" className="primary" onClick={removeProfile}>
+						Delete
 					</button>
 				</div>
 			</dialog>

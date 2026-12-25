@@ -3,6 +3,7 @@ import { fresh } from "../src/game";
 import {
 	betterResult,
 	createProfile,
+	deleteProfile,
 	formatTime,
 	rankResults,
 	recordFinishedGame,
@@ -133,4 +134,35 @@ test("a finished game updates that profile’s best score and time", () => {
 	expect(second.store.profiles[0].bestScore).toBe(4);
 	expect(second.store.profiles[0].bestTimeMs).toBe(21000);
 	expect(second.results).toHaveLength(2);
+});
+
+test("deleting a profile removes its save and results and keeps the others", () => {
+	const maya = createProfile("Maya", "girl");
+	const ravi = createProfile("Ravi", "boy");
+	const store = { schemaVersion: 1 as const, profiles: [maya, ravi] };
+	const results = [
+		{
+			id: "a",
+			profileId: maya.id,
+			name: maya.name,
+			score: 5,
+			timeMs: 18000,
+			mode: "easy" as const,
+			finishedAt: 1,
+		},
+		{
+			id: "b",
+			profileId: ravi.id,
+			name: ravi.name,
+			score: 4,
+			timeMs: 20000,
+			mode: "medium" as const,
+			finishedAt: 2,
+		},
+	];
+	const next = deleteProfile(store, results, maya.id);
+	expect(next.store.profiles.map((profile) => profile.name)).toEqual(["Ravi"]);
+	expect(next.results.map((result) => result.name)).toEqual(["Ravi"]);
+	expect(store.profiles).toHaveLength(2);
+	expect(results).toHaveLength(2);
 });

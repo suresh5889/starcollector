@@ -213,7 +213,8 @@ export function readCurrentProfileId(): string {
 
 export function writeCurrentProfileId(id: string): void {
 	try {
-		sessionStorage.setItem(currentProfileKey, id);
+		if (id) sessionStorage.setItem(currentProfileKey, id);
+		else sessionStorage.removeItem(currentProfileKey);
 	} catch {
 		// The in-memory selection still works for this visit.
 	}
@@ -225,6 +226,20 @@ export function readLegacySave(): Save {
 	} catch {
 		return fresh;
 	}
+}
+
+export function deleteProfile(
+	store: ProfileStore,
+	results: Result[],
+	profileId: string,
+): { store: ProfileStore; results: Result[] } {
+	return {
+		store: {
+			schemaVersion: 1,
+			profiles: store.profiles.filter((profile) => profile.id !== profileId),
+		},
+		results: results.filter((result) => result.profileId !== profileId),
+	};
 }
 
 export function recordFinishedGame(
