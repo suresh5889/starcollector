@@ -221,7 +221,8 @@ function App() {
 			screen !== "complete" ||
 			!adventure ||
 			adventure.resolvedStarIds.length !== stars.length ||
-			adventure.finishedAt !== undefined
+			adventure.finishedAt !== undefined ||
+			adventure.startedAt === undefined
 		)
 			return;
 		const key = `${current.id}:${adventure.startedAt ?? 0}`;

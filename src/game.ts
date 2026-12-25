@@ -64,7 +64,6 @@ export function createAdventure(
 		collectedStarIds: [],
 		resolvedStarIds: [],
 		activeStarId: null,
-		startedAt: Date.now(),
 	};
 }
 
@@ -253,7 +252,14 @@ export function reduce(state: State, action: Event): State {
 				return state;
 			return {
 				screen: "challenge",
-				save: { ...save, adventure: { ...a, activeStarId: action.star } },
+				save: {
+					...save,
+					adventure: {
+						...a,
+						activeStarId: action.star,
+						startedAt: a.startedAt ?? Date.now(),
+					},
+				},
 			};
 		case "answer": {
 			if (

@@ -84,6 +84,28 @@ test("each draw covers all categories and at least one new question", () => {
 	}
 });
 
+test("completion time starts when the first question opens", () => {
+	const garden = launch();
+	expect(garden.save.adventure?.startedAt).toBeUndefined();
+	const first = reduce(garden, { type: "open", star: 1 });
+	const startedAt = first.save.adventure?.startedAt;
+	expect(startedAt).toEqual(expect.any(Number));
+	const answered = reduce(first, {
+		type: "answer",
+		star: 1,
+		option: bank.get(first.save.adventure?.assignments[0].questionId as string)
+			?.correct as string,
+	});
+	const next = reduce(reduce(answered, { type: "continue" }), {
+		type: "open",
+		star: 2,
+	});
+	expect(next.save.adventure?.startedAt).toBe(startedAt);
+	expect(restore(JSON.stringify(next.save)).adventure?.startedAt).toBe(
+		startedAt,
+	);
+});
+
 test("locked stars, retries, Home and Back preserve identity, choices and score", () => {
 	const garden = launch();
 	expect(reduce(garden, { type: "open", star: 2 })).toBe(garden);
