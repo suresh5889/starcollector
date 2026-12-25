@@ -1,4 +1,17 @@
-import { fresh, restore, type Save, storageKey } from "./game";
+import {
+	ensureRoundId,
+	fresh,
+	legacyRoundId,
+	restore,
+	type Save,
+	storageKey,
+} from "./game";
+import {
+	emptyGarden,
+	type GardenState,
+	migrateLegacyGarden,
+	recoverGarden,
+} from "./garden";
 import {
 	characterForGender,
 	cleanPlayerName,
@@ -23,6 +36,7 @@ export type Profile = {
 	bestTimeMs: number | null;
 	shown: ShownByMode;
 	gardenStars: number;
+	garden: GardenState;
 };
 
 export function emptyShown(): ShownByMode {
@@ -54,8 +68,25 @@ function readGardenStars(value: unknown, save: Save): number {
 	return collected;
 }
 
+function hasGardenPayload(value: unknown): boolean {
+	return Boolean(value && typeof value === "object");
+}
+
+function readGarden(
+	entry: { garden?: unknown },
+	gardenStars: number,
+	save: Save,
+): GardenState {
+	if (hasGardenPayload(entry.garden)) return recoverGarden(entry.garden);
+	return migrateLegacyGarden({
+		gardenStars,
+		collectedStarIds: save.adventure?.collectedStarIds ?? [],
+		roundId: save.adventure?.roundId,
+	});
+}
+
 export type ProfileStore = {
-	schemaVersion: 1;
+	schemaVersion: 1 | 2;
 	profiles: Profile[];
 };
 
@@ -69,7 +100,7 @@ export type Result = {
 	finishedAt: number;
 };
 
-export const emptyStore: ProfileStore = { schemaVersion: 1, profiles: [] };
+export const emptyStore: ProfileStore = { schemaVersion: 2, profiles: [] };
 
 function newId(): string {
 	return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -89,7 +120,10 @@ export function restoreStore(raw: string | null): ProfileStore {
 	if (!raw) return emptyStore;
 	try {
 		const data = JSON.parse(raw) as Partial<ProfileStore>;
-		if (data?.schemaVersion !== 1 || !Array.isArray(data.profiles))
+		if (
+			(data?.schemaVersion !== 1 && data?.schemaVersion !== 2) ||
+			!Array.isArray(data.profiles)
+		)
 			return emptyStore;
 		const profiles: Profile[] = [];
 		const seen = new Set<string>();
@@ -101,29 +135,37 @@ export function restoreStore(raw: string | null): ProfileStore {
 			);
 			if (!id || seen.has(id) || !name || !isGender(entry.gender)) continue;
 			seen.add(id);
-			const save = restore(JSON.stringify(entry.save ?? null));
+			const restored = restore(JSON.stringify(entry.save ?? null));
 			const shown = readShown(entry.shown);
-			const adventure = save.adventure;
+			let adventure = restored.adventure;
 			if (adventure && shown[adventure.mode].length === 0) {
 				shown[adventure.mode] = adventure.assignments.map(
 					(assignment) => assignment.questionId,
 				);
 			}
+			if (adventure) {
+				adventure = ensureRoundId(adventure, legacyRoundId(id, adventure));
+			}
+			const save = {
+				...restored,
+				adventure,
+				characterId: characterForGender(entry.gender),
+			};
+			const gardenStars = readGardenStars(entry.gardenStars, save);
+			const garden = readGarden(entry, gardenStars, save);
 			profiles.push({
 				id,
 				name,
 				gender: entry.gender,
-				save: {
-					...save,
-					characterId: characterForGender(entry.gender),
-				},
+				save,
 				bestScore: readBest(entry.bestScore),
 				bestTimeMs: readBest(entry.bestTimeMs),
 				shown,
-				gardenStars: readGardenStars(entry.gardenStars, save),
+				gardenStars: garden.stars,
+				garden,
 			});
 		}
-		return { schemaVersion: 1, profiles };
+		return { schemaVersion: 2, profiles };
 	} catch {
 		return emptyStore;
 	}
@@ -218,15 +260,34 @@ export function createProfile(
 	gender: Gender,
 	save: Save = fresh,
 ): Profile {
+	const id = newId();
+	const adventure = save.adventure
+		? ensureRoundId(save.adventure, legacyRoundId(id, save.adventure))
+		: null;
+	const nextSave = {
+		...save,
+		adventure,
+		characterId: characterForGender(gender),
+	};
+	const collected = adventure?.collectedStarIds ?? [];
+	const garden =
+		collected.length > 0
+			? migrateLegacyGarden({
+					gardenStars: collected.length,
+					collectedStarIds: collected,
+					roundId: adventure?.roundId,
+				})
+			: emptyGarden();
 	return {
-		id: newId(),
+		id,
 		name: cleanPlayerName(name),
 		gender,
-		save: { ...save, characterId: characterForGender(gender) },
+		save: nextSave,
 		bestScore: null,
 		bestTimeMs: null,
 		shown: emptyShown(),
-		gardenStars: save.adventure?.collectedStarIds.length ?? 0,
+		gardenStars: garden.stars,
+		garden,
 	};
 }
 
@@ -239,7 +300,69 @@ export function readProfileStore(): ProfileStore {
 }
 
 export function writeProfileStore(store: ProfileStore): void {
-	localStorage.setItem(profilesKey, JSON.stringify(store));
+	localStorage.setItem(
+		profilesKey,
+		JSON.stringify({ ...store, schemaVersion: 2 }),
+	);
+}
+
+export function mergeProfileStores(
+	incoming: ProfileStore,
+	stored: ProfileStore,
+	currentId: string,
+	previousIds: readonly string[] = incoming.profiles.map(
+		(profile) => profile.id,
+	),
+): ProfileStore {
+	const incomingIds = new Set(incoming.profiles.map((profile) => profile.id));
+	const deleted = new Set(previousIds.filter((id) => !incomingIds.has(id)));
+	const storedById = new Map(
+		stored.profiles
+			.filter((profile) => !deleted.has(profile.id))
+			.map((profile) => [profile.id, profile]),
+	);
+	const merged: Profile[] = [];
+	const seen = new Set<string>();
+	for (const profile of stored.profiles) {
+		if (deleted.has(profile.id) || seen.has(profile.id)) continue;
+		if (profile.id !== currentId) {
+			merged.push(profile);
+			seen.add(profile.id);
+			continue;
+		}
+		const next = incoming.profiles.find((entry) => entry.id === currentId);
+		if (!next) {
+			merged.push(profile);
+			seen.add(profile.id);
+			continue;
+		}
+		merged.push(
+			profile.garden.revision > next.garden.revision ? profile : next,
+		);
+		seen.add(profile.id);
+	}
+	for (const profile of incoming.profiles) {
+		if (seen.has(profile.id) || deleted.has(profile.id)) continue;
+		merged.push(storedById.get(profile.id) ?? profile);
+		seen.add(profile.id);
+	}
+	return { schemaVersion: 2, profiles: merged };
+}
+
+export function persistProfileStore(
+	store: ProfileStore,
+	currentId: string,
+	previousIds?: readonly string[],
+): ProfileStore {
+	let stored = emptyStore;
+	try {
+		stored = restoreStore(localStorage.getItem(profilesKey));
+	} catch {
+		stored = emptyStore;
+	}
+	const merged = mergeProfileStores(store, stored, currentId, previousIds);
+	writeProfileStore(merged);
+	return merged;
 }
 
 export function readResults(): Result[] {
@@ -286,7 +409,7 @@ export function deleteProfile(
 ): { store: ProfileStore; results: Result[] } {
 	return {
 		store: {
-			schemaVersion: 1,
+			schemaVersion: 2,
 			profiles: store.profiles.filter((profile) => profile.id !== profileId),
 		},
 		results: results.filter((result) => result.profileId !== profileId),
@@ -313,7 +436,7 @@ export function recordFinishedGame(
 	};
 	const nextResults = [...results, result];
 	const nextStore: ProfileStore = {
-		schemaVersion: 1,
+		schemaVersion: 2,
 		profiles: store.profiles.map((entry) =>
 			entry.id === profile.id &&
 			betterResult(score, timeMs, entry.bestScore, entry.bestTimeMs)

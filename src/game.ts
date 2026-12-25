@@ -12,6 +12,7 @@ export type Adventure = {
 	collectedStarIds: number[];
 	resolvedStarIds: number[];
 	activeStarId: number | null;
+	roundId?: string;
 	startedAt?: number;
 	finishedAt?: number;
 	timerLeftMs?: number;
@@ -35,6 +36,29 @@ function shuffle<T>(items: T[]): T[] {
 		[result[i], result[j]] = [result[j], result[i]];
 	}
 	return result;
+}
+
+export function newRoundId(): string {
+	return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function legacyRoundId(
+	profileId: string,
+	adventure: Pick<Adventure, "startedAt" | "assignments">,
+): string {
+	const started = adventure.startedAt ?? "open";
+	const questions = adventure.assignments
+		.map((assignment) => assignment.questionId)
+		.join(",");
+	return `legacy:${profileId}:${started}:${questions}`;
+}
+
+export function ensureRoundId(
+	adventure: Adventure,
+	fallback: string,
+): Adventure {
+	if (adventure.roundId) return adventure;
+	return { ...adventure, roundId: fallback };
 }
 
 function sequential(ids: number[]): boolean {
@@ -121,6 +145,7 @@ export function createAdventure(
 	if (!extra) throw new Error("Not enough questions");
 	return {
 		mode,
+		roundId: newRoundId(),
 		assignments: shuffle([...picks, extra]).map((q, i) => ({
 			starId: i + 1,
 			questionId: q.id,
@@ -195,6 +220,7 @@ function readAdventure(
 	if (!adventure || typeof adventure !== "object") return null;
 	const data = adventure as Partial<Adventure> & {
 		collectedStarIds?: number[];
+		roundId?: unknown;
 		startedAt?: unknown;
 		finishedAt?: unknown;
 		timerLeftMs?: unknown;
@@ -255,6 +281,10 @@ function readAdventure(
 		activeStarId,
 		collectedStarIds,
 		resolvedStarIds,
+		roundId:
+			typeof data.roundId === "string" && data.roundId.trim()
+				? data.roundId.trim()
+				: undefined,
 		startedAt: readTime(data.startedAt),
 		finishedAt: readTime(data.finishedAt),
 		timerLeftMs: readTime(data.timerLeftMs),
@@ -376,7 +406,13 @@ export function reduce(state: State, action: Event): State {
 		case "back":
 			return {
 				screen:
-					screen === "challenge" || screen === "flowers" ? map : "welcome",
+					screen === "challenge"
+						? map
+						: screen === "flowers"
+							? a
+								? map
+								: "welcome"
+							: "welcome",
 				save:
 					a && screen === "challenge"
 						? { ...save, adventure: pauseQuestionTimer(a) }
@@ -392,7 +428,7 @@ export function reduce(state: State, action: Event): State {
 				},
 			};
 		case "flowers":
-			return a ? { screen: "flowers", save } : state;
+			return { screen: "flowers", save };
 		case "open":
 			if (!a || screen !== "garden" || action.star !== stars[resolved])
 				return state;

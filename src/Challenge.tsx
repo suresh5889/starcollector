@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { type Adventure, remainingQuestionMs } from "./game";
+import { type SeedType, seedLabels } from "./garden";
 import { Art, Icon, Picture, Plant, Sparkles } from "./Pictures";
 import { bank, type Question, timedMode } from "./questions";
 import {
@@ -50,6 +51,7 @@ type Props = {
 	wrong?: string;
 	rewarded?: number;
 	missed?: number;
+	earnedSeed?: SeedType | null;
 	answer: (value: string) => void;
 	timeout: () => void;
 	advance: () => void;
@@ -60,6 +62,7 @@ export function Challenge({
 	wrong,
 	rewarded,
 	missed,
+	earnedSeed,
 	answer,
 	timeout,
 	advance,
@@ -140,6 +143,11 @@ export function Challenge({
 						<Plant star={rewarded} />
 					</div>
 					<h2 tabIndex={-1}>Wonderful!</h2>
+					{earnedSeed && (
+						<p className="seed-reward">
+							You earned a seed! {seedLabels[earnedSeed]}
+						</p>
+					)}
 					<button type="button" className="primary" onClick={advance}>
 						Continue <Icon name="next" />
 					</button>

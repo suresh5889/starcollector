@@ -122,9 +122,16 @@ for (const [width, height] of [
 			await tap("Play");
 			await confirmFirstPlay(page, true);
 			await tap("My garden");
-			await expect(page.locator(".bed .bloom")).toHaveCount(0);
-			await expect(page.locator(".bed .plant")).toHaveCount(5);
-			await tap("Back");
+			await expect(
+				page.getByRole("heading", { name: "My Garden" }),
+			).toBeVisible();
+			await expect(
+				page.getByRole("button", { name: "Plot 1, empty" }),
+			).toBeVisible();
+			await expect(page.locator(".plot")).toHaveCount(8);
+			await expect(page.locator(".seed-badge")).toContainText("0 seeds");
+			await tap("Home");
+			await tap("Continue");
 			const original = await saved(page);
 			for (const { starId, questionId, optionOrder } of original.assignments) {
 				const q = bank.get(questionId);
@@ -174,9 +181,13 @@ for (const [width, height] of [
 				await tap("Continue");
 				if (starId === 3) {
 					await tap("My garden");
-					await checkLayout(page);
-					await expect(page.locator(".bed .bloom")).toHaveCount(9);
-					await tap("Back");
+					await expect(page.locator(".seed-badge")).toContainText("3 seeds");
+					await expect(
+						page.locator(".garden-badges .badge").nth(1),
+					).toContainText("3 stars");
+					await expect(page.locator(".plot.empty")).toHaveCount(8);
+					await tap("Home");
+					await tap("Continue");
 				}
 			}
 			await expect(page.getByRole("heading", { level: 1 })).toContainText(
@@ -188,13 +199,16 @@ for (const [width, height] of [
 			await expect(page.getByAltText("Gold star")).toHaveCount(5);
 			await checkLayout(page);
 			await tap("My garden");
-			await expect(page.locator(".bed .bloom")).toHaveCount(15);
-			await tap("Back");
+			await expect(page.locator(".seed-badge")).toContainText("5 seeds");
+			await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
+				"5 stars",
+			);
 			await tap("Home");
 			await tap("My garden");
-			await expect(page.locator(".bed .bloom")).toHaveCount(15);
-			await expect(page.locator(".badge")).toContainText("5 / 5 stars");
-			await tap("Back");
+			await expect(page.locator(".seed-badge")).toContainText("5 seeds");
+			await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
+				"5 stars",
+			);
 			await tap("Home");
 			await tap("Play again");
 			await checkLayout(page);
@@ -218,7 +232,10 @@ for (const [width, height] of [
 			);
 			await tap("Home");
 			await tap("My garden");
-			await expect(page.locator(".bed .bloom")).toHaveCount(15);
+			await expect(page.locator(".seed-badge")).toContainText("5 seeds");
+			await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
+				"5 stars",
+			);
 			await expect(page.getByAltText("Maya in sunny yellow")).toBeVisible();
 			expect(errors).toEqual([]);
 		});
@@ -233,7 +250,7 @@ test("keyboard only and reduced motion", async ({ page }) => {
 			(await page.locator("dialog[open]").count()) > 0
 				? page.locator("dialog[open]")
 				: page;
-		for (let i = 0; i < 12; i++) {
+		for (let i = 0; i < 40; i++) {
 			await page.keyboard.press("Tab");
 			if (
 				await scope
@@ -258,8 +275,8 @@ test("keyboard only and reduced motion", async ({ page }) => {
 		await choose("Continue");
 	}
 	await choose("My garden");
-	await choose("Back");
-	await expect(page.getByRole("heading", { level: 1 })).toContainText("Maya!");
+	await choose("Home");
+	await expect(page.getByRole("heading", { level: 1 })).toContainText("Maya's");
 });
 
 test("read/write failures leave an in-memory game and one notice", async ({

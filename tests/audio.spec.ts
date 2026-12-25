@@ -152,7 +152,7 @@ test("each activation sounds once; cues follow the game transitions", async ({
 		);
 	}
 	await press("My garden");
-	await press("Back");
+	await press("Home");
 	await press("Play again");
 	await press("Cancel");
 	await press("Play again");

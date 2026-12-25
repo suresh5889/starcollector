@@ -26,7 +26,10 @@ test("profiles keep a cleaned name, gender avatar and independent saves", () => 
 		"Maya",
 		"Ravi",
 	]);
-	expect(restoreStore("{")).toEqual({ schemaVersion: 1, profiles: [] });
+	expect(restoreStore("{")).toEqual({ schemaVersion: 2, profiles: [] });
+	expect(store.schemaVersion).toBe(2);
+	expect(store.profiles[0]?.garden.stars).toBe(0);
+	expect(store.profiles[0]?.garden.patches[0]?.plots).toHaveLength(8);
 });
 
 test("finished games rank by stars, then faster time, and keep a top 5", () => {
@@ -124,7 +127,7 @@ test("finished games rank by stars, then faster time, and keep a top 5", () => {
 test("a finished game updates that profile’s best score and time", () => {
 	const maya = createProfile("Maya", "girl");
 	const first = recordFinishedGame(
-		{ schemaVersion: 1, profiles: [maya] },
+		{ schemaVersion: 2, profiles: [maya] },
 		[],
 		maya,
 		4,
@@ -151,7 +154,7 @@ test("a finished game updates that profile’s best score and time", () => {
 test("deleting a profile removes its save and results and keeps the others", () => {
 	const maya = createProfile("Maya", "girl");
 	const ravi = createProfile("Ravi", "boy");
-	const store = { schemaVersion: 1 as const, profiles: [maya, ravi] };
+	const store = { schemaVersion: 2 as const, profiles: [maya, ravi] };
 	const results = [
 		{
 			id: "a",

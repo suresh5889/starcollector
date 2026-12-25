@@ -11,12 +11,28 @@ import { createRoot } from "react-dom/client";
 import { Challenge } from "./Challenge";
 import {
 	createAdventure,
+	ensureRoundId,
 	fresh,
+	legacyRoundId,
 	nextShownIds,
 	reduce,
 	retuneAdventure,
 	stars,
 } from "./game";
+import {
+	addPatch,
+	type DecorationId,
+	type GardenState,
+	grantCollectedStars,
+	markCelebrated,
+	plantSeed,
+	type SeedType,
+	seedLabels,
+	selectPatch,
+	toggleDecoration,
+	waterPlot,
+} from "./garden";
+import { MyGarden } from "./MyGarden";
 import { Art, Explorer, FlowerBed, Icon, Plant, Sparkles } from "./Pictures";
 import {
 	characterForGender,
@@ -31,6 +47,7 @@ import {
 	formatTime,
 	type Profile,
 	type ProfileStore,
+	persistProfileStore,
 	type Result,
 	readCurrentProfileId,
 	readLegacySave,
@@ -40,7 +57,6 @@ import {
 	topCount,
 	topResults,
 	writeCurrentProfileId,
-	writeProfileStore,
 	writeResults,
 } from "./profiles";
 import { type Mode, modes } from "./questions";
@@ -144,8 +160,7 @@ function App() {
 	const collected = adventure?.collectedStarIds ?? [];
 	const resolved = adventure?.resolvedStarIds ?? [];
 	const count = collected.length;
-	const gardenStars = Math.max(current?.gardenStars ?? 0, count);
-	const gardenCollected = stars.filter((star) => star <= gardenStars);
+	const garden = current?.garden;
 	const done = resolved.length;
 	const star = rewarded ?? missed ?? done + 1;
 	const [unsaved, warn] = useState(false);
@@ -179,31 +194,108 @@ function App() {
 	const recorded = useRef("");
 	const storeRef = useRef(store);
 	storeRef.current = store;
+	const gardenRef = useRef(garden);
+	useLayoutEffect(() => {
+		gardenRef.current = garden;
+	}, [garden]);
+	const [earnedSeed, setEarnedSeed] = useState<SeedType | null>(null);
+	const [gardenNotice, setGardenNotice] = useState("");
+	const [gardenHappy, setGardenHappy] = useState(false);
+	const [unlockToast, setUnlockToast] = useState("");
+
+	function commitStore(next: ProfileStore, previousIds?: readonly string[]) {
+		try {
+			const merged = persistProfileStore(next, currentId, previousIds);
+			setStore(merged);
+			return merged;
+		} catch {
+			warn(true);
+			setStore(next);
+			return next;
+		}
+	}
 
 	useLayoutEffect(() => {
 		if (!currentId) return;
 		setStore((previous) => {
+			const profile = previous.profiles.find((entry) => entry.id === currentId);
+			if (!profile) return previous;
+			let adventure = save.adventure;
+			if (adventure && !adventure.roundId) {
+				adventure = ensureRoundId(
+					adventure,
+					legacyRoundId(currentId, adventure),
+				);
+			}
+			const nextSave = { ...save, adventure };
+			const baseGarden = gardenRef.current ?? profile.garden;
+			const granted = grantCollectedStars(
+				baseGarden,
+				adventure?.roundId,
+				adventure?.collectedStarIds ?? [],
+			);
+			gardenRef.current = granted.garden;
 			const next: ProfileStore = {
-				schemaVersion: 1,
-				profiles: previous.profiles.map((profile) =>
-					profile.id === currentId
+				schemaVersion: 2,
+				profiles: previous.profiles.map((entry) =>
+					entry.id === currentId
 						? {
-								...profile,
-								save,
-								gardenStars: Math.max(
-									profile.gardenStars,
-									save.adventure?.collectedStarIds.length ?? 0,
-								),
+								...entry,
+								save: nextSave,
+								garden: granted.garden,
+								gardenStars: granted.garden.stars,
 							}
-						: profile,
+						: entry,
 				),
 			};
 			try {
-				writeProfileStore(next);
+				const merged = persistProfileStore(
+					next,
+					currentId,
+					previous.profiles.map((entry) => entry.id),
+				);
+				if (granted.awarded) setEarnedSeed(granted.awarded);
+				if (granted.unlocks.length) {
+					const names = granted.unlocks
+						.map((id) =>
+							id === "stepping-stones"
+								? "stepping stones"
+								: id === "birdhouse"
+									? "a birdhouse"
+									: "a butterfly",
+						)
+						.join(" and ");
+					setUnlockToast(`You unlocked ${names}!`);
+					const celebrated = markCelebrated(granted.garden, granted.unlocks);
+					gardenRef.current = celebrated;
+					const withUnlock: ProfileStore = {
+						schemaVersion: 2,
+						profiles: merged.profiles.map((entry) =>
+							entry.id === currentId
+								? {
+										...entry,
+										garden: celebrated,
+										gardenStars: celebrated.stars,
+									}
+								: entry,
+						),
+					};
+					try {
+						return persistProfileStore(
+							withUnlock,
+							currentId,
+							merged.profiles.map((entry) => entry.id),
+						);
+					} catch {
+						warn(true);
+						return withUnlock;
+					}
+				}
+				return merged;
 			} catch {
 				warn(true);
+				return next;
 			}
-			return next;
 		});
 	}, [currentId, save]);
 
@@ -304,7 +396,7 @@ function App() {
 				finishedAt,
 			).store;
 			const nextStore: ProfileStore = {
-				schemaVersion: 1,
+				schemaVersion: 2,
 				profiles: scored.profiles.map((profile) =>
 					profile.id === current.id
 						? {
@@ -318,7 +410,11 @@ function App() {
 				),
 			};
 			try {
-				writeProfileStore(nextStore);
+				return persistProfileStore(
+					nextStore,
+					current.id,
+					previousStore.profiles.map((profile) => profile.id),
+				);
 			} catch {
 				warn(true);
 			}
@@ -352,15 +448,21 @@ function App() {
 			characterId: characterForGender(choice),
 		});
 		const next: ProfileStore = {
-			schemaVersion: 1,
+			schemaVersion: 2,
 			profiles: [...store.profiles, profile],
 		};
 		try {
-			writeProfileStore(next);
+			setStore(
+				persistProfileStore(
+					next,
+					profile.id,
+					store.profiles.map((entry) => entry.id),
+				),
+			);
 		} catch {
 			warn(true);
+			setStore(next);
 		}
-		setStore(next);
 		askingGender.current?.close();
 		selectProfile(profile);
 	}
@@ -395,12 +497,18 @@ function App() {
 		const deletedId = pendingDelete.id;
 		const next = deleteProfile(store, results, deletedId);
 		try {
-			writeProfileStore(next.store);
+			setStore(
+				persistProfileStore(
+					next.store,
+					deletedId === currentId ? "" : currentId,
+					store.profiles.map((profile) => profile.id),
+				),
+			);
 			writeResults(next.results);
 		} catch {
 			warn(true);
+			setStore(next.store);
 		}
-		setStore(next.store);
 		setResults(next.results);
 		setPendingDelete(null);
 		confirmDelete.current?.close();
@@ -437,7 +545,7 @@ function App() {
 		if (!currentId) return;
 		setStore((previous) => {
 			const next: ProfileStore = {
-				schemaVersion: 1,
+				schemaVersion: 2,
 				profiles: previous.profiles.map((profile) =>
 					profile.id === currentId
 						? {
@@ -455,7 +563,11 @@ function App() {
 				),
 			};
 			try {
-				writeProfileStore(next);
+				return persistProfileStore(
+					next,
+					currentId,
+					previous.profiles.map((profile) => profile.id),
+				);
 			} catch {
 				warn(true);
 			}
@@ -496,6 +608,40 @@ function App() {
 		if (upcoming) start(upcoming);
 	}
 
+	function updateGarden(
+		mutator: (garden: GardenState) => GardenState | null,
+		notice: string,
+		happy = false,
+	) {
+		if (!current) return;
+		const nextGarden = mutator(current.garden);
+		if (!nextGarden) {
+			setGardenNotice(
+				"That did not work. Choose a seed, then tap an empty plot.",
+			);
+			return;
+		}
+		const next: ProfileStore = {
+			schemaVersion: 2,
+			profiles: store.profiles.map((profile) =>
+				profile.id === current.id
+					? {
+							...profile,
+							garden: nextGarden,
+							gardenStars: nextGarden.stars,
+						}
+					: profile,
+			),
+		};
+		gardenRef.current = nextGarden;
+		commitStore(
+			next,
+			store.profiles.map((profile) => profile.id),
+		);
+		setGardenNotice(notice);
+		setGardenHappy(happy);
+	}
+
 	const onTimeout = useCallback(() => {
 		send({ type: "timeout", star });
 	}, [star]);
@@ -521,7 +667,7 @@ function App() {
 			<span>Back</span>
 		</button>
 	);
-	const garden = (
+	const gardenLink = (
 		<button
 			type="button"
 			className="secondary garden-link"
@@ -554,8 +700,7 @@ function App() {
 				? "My Garden"
 				: "Star Challenge";
 	const end = screen === "complete";
-	const success =
-		end || Boolean(rewarded) || (screen === "flowers" && gardenStars === 5);
+	const success = end || Boolean(rewarded);
 	const firstStart = !adventure;
 	const upcoming = nextMode(adventure?.mode ?? mode);
 	const startTitle = firstStart ? "Ready to play?" : "Play again?";
@@ -567,12 +712,75 @@ function App() {
 				className={`scene ${screen}${success ? " success" : ""}`}
 				ref={main}
 			>
-				<Explorer
-					character={characterId}
-					pose={success ? "jump" : screen === "challenge" ? "think" : "wave"}
-					playerName={playerName}
-				/>
-				{screen === "welcome" || end ? (
+				{screen !== "flowers" && (
+					<Explorer
+						character={characterId}
+						pose={success ? "jump" : screen === "challenge" ? "think" : "wave"}
+						playerName={playerName}
+					/>
+				)}
+				{screen === "flowers" && current && garden ? (
+					<MyGarden
+						garden={garden}
+						character={characterId}
+						playerName={playerName}
+						sound={sound}
+						notice={gardenNotice}
+						happy={gardenHappy}
+						onHome={() => send({ type: "home" })}
+						onPlay={play}
+						onSelectPatch={(patchId) =>
+							updateGarden(
+								(state) => selectPatch(state, patchId),
+								"Here is another garden patch.",
+							)
+						}
+						onAddPatch={() =>
+							updateGarden(
+								(state) => addPatch(state),
+								"A new garden patch is ready!",
+								true,
+							)
+						}
+						onPlant={(plotId, species) => {
+							if (!species) {
+								setGardenNotice("Choose a seed.");
+								return;
+							}
+							updateGarden(
+								(state) =>
+									plantSeed(state, state.activePatchId, plotId, species),
+								`Great! You planted a ${seedLabels[species]}.`,
+								true,
+							);
+						}}
+						onWater={(plotId) => {
+							const patch = garden.patches.find(
+								(entry) => entry.id === garden.activePatchId,
+							);
+							const plot = patch?.plots.find((entry) => entry.id === plotId);
+							const name =
+								plot && plot.stage !== "empty"
+									? seedLabels[plot.species]
+									: "flower";
+							updateGarden(
+								(state) => waterPlot(state, state.activePatchId, plotId),
+								`Your ${name} bloomed!`,
+								true,
+							);
+						}}
+						onBloomTap={(species) =>
+							setGardenNotice(`This is a ${seedLabels[species]}.`)
+						}
+						onToggleDecoration={(id: DecorationId) =>
+							updateGarden(
+								(state) => toggleDecoration(state, state.activePatchId, id),
+								"Garden decorations updated.",
+							)
+						}
+						onNeedSeed={() => setGardenNotice("Choose a seed.")}
+					/>
+				) : screen === "welcome" || end ? (
 					<>
 						{end && (
 							<>
@@ -649,12 +857,12 @@ function App() {
 												: "Continue"}
 									</button>
 								)}
-								{end && garden}
+								{end && gardenLink}
 								{menu}
 							</div>
 						</div>
 						{end && home}
-						{!end && (done === 5 || gardenStars > 0) && garden}
+						{!end && gardenLink}
 						{sound}
 					</>
 				) : (
@@ -671,9 +879,7 @@ function App() {
 								<Art name="star" />
 								{screen === "challenge"
 									? `Star ${star} of 5`
-									: screen === "flowers"
-										? `${gardenStars} / 5 stars`
-										: `${count} / 5 stars`}
+									: `${count} / 5 stars`}
 							</div>
 						</header>
 						{screen === "garden" && (
@@ -683,7 +889,7 @@ function App() {
 									resolved={resolved}
 									open={(star) => send({ type: "open", star })}
 								/>
-								{garden}
+								{gardenLink}
 							</>
 						)}
 						{screen === "challenge" && adventure && (
@@ -695,15 +901,13 @@ function App() {
 									wrong={wrong}
 									rewarded={rewarded}
 									missed={missed}
+									earnedSeed={earnedSeed}
 									answer={(option) => send({ type: "answer", star, option })}
 									timeout={onTimeout}
 									advance={() => send({ type: "continue" })}
 								/>
 								{!rewarded && !missed && back}
 							</>
-						)}
-						{screen === "flowers" && (
-							<FlowerBed collected={gardenCollected} lush />
 						)}
 					</>
 				)}
@@ -920,8 +1124,24 @@ function App() {
 					</button>
 				</div>
 			</dialog>
+			{unlockToast && (
+				<aside className="unlock-toast" role="status">
+					{unlockToast}
+					<button
+						type="button"
+						className="secondary"
+						onClick={() => setUnlockToast("")}
+					>
+						OK
+					</button>
+				</aside>
+			)}
 			{unsaved && (
-				<aside role="status">Progress may not be saved on this device.</aside>
+				<aside role="status">
+					{screen === "flowers"
+						? "Your garden is still here, but changes may not be saved on this device."
+						: "Progress may not be saved on this device."}
+				</aside>
 			)}
 		</>
 	);
