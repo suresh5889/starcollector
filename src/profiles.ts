@@ -1,0 +1,259 @@
+import { fresh, restore, type Save, storageKey } from "./game";
+import {
+	characterForGender,
+	cleanPlayerName,
+	type Gender,
+	isGender,
+} from "./player";
+import { type Mode, modes } from "./questions";
+
+export const profilesKey = "star-collector:profiles";
+export const resultsKey = "star-collector:results";
+export const currentProfileKey = "star-collector:current-profile";
+export const topCount = 5;
+
+export type Profile = {
+	id: string;
+	name: string;
+	gender: Gender;
+	save: Save;
+	bestScore: number | null;
+	bestTimeMs: number | null;
+};
+
+export type ProfileStore = {
+	schemaVersion: 1;
+	profiles: Profile[];
+};
+
+export type Result = {
+	id: string;
+	profileId: string;
+	name: string;
+	score: number;
+	timeMs: number;
+	mode: Mode;
+	finishedAt: number;
+};
+
+export const emptyStore: ProfileStore = { schemaVersion: 1, profiles: [] };
+
+function newId(): string {
+	return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function isMode(value: unknown): value is Mode {
+	return modes.includes(value as Mode);
+}
+
+function readBest(value: unknown): number | null {
+	return typeof value === "number" && Number.isFinite(value) && value >= 0
+		? value
+		: null;
+}
+
+export function restoreStore(raw: string | null): ProfileStore {
+	if (!raw) return emptyStore;
+	try {
+		const data = JSON.parse(raw) as Partial<ProfileStore>;
+		if (data?.schemaVersion !== 1 || !Array.isArray(data.profiles))
+			return emptyStore;
+		const profiles: Profile[] = [];
+		const seen = new Set<string>();
+		for (const entry of data.profiles) {
+			if (!entry || typeof entry !== "object") continue;
+			const id = typeof entry.id === "string" ? entry.id.trim() : "";
+			const name = cleanPlayerName(
+				typeof entry.name === "string" ? entry.name : "",
+			);
+			if (!id || seen.has(id) || !name || !isGender(entry.gender)) continue;
+			seen.add(id);
+			const save = restore(JSON.stringify(entry.save ?? null));
+			profiles.push({
+				id,
+				name,
+				gender: entry.gender,
+				save: {
+					...save,
+					characterId: characterForGender(entry.gender),
+				},
+				bestScore: readBest(entry.bestScore),
+				bestTimeMs: readBest(entry.bestTimeMs),
+			});
+		}
+		return { schemaVersion: 1, profiles };
+	} catch {
+		return emptyStore;
+	}
+}
+
+export function restoreResults(raw: string | null): Result[] {
+	if (!raw) return [];
+	try {
+		const data = JSON.parse(raw);
+		if (!Array.isArray(data)) return [];
+		const results: Result[] = [];
+		for (const entry of data) {
+			if (!entry || typeof entry !== "object") continue;
+			const id = typeof entry.id === "string" ? entry.id.trim() : "";
+			const profileId =
+				typeof entry.profileId === "string" ? entry.profileId.trim() : "";
+			const name = cleanPlayerName(
+				typeof entry.name === "string" ? entry.name : "",
+			);
+			const score = entry.score;
+			const timeMs = entry.timeMs;
+			const finishedAt = entry.finishedAt;
+			if (
+				!id ||
+				!profileId ||
+				!name ||
+				!isMode(entry.mode) ||
+				typeof score !== "number" ||
+				!Number.isInteger(score) ||
+				score < 0 ||
+				score > 5 ||
+				typeof timeMs !== "number" ||
+				!Number.isFinite(timeMs) ||
+				timeMs < 0 ||
+				typeof finishedAt !== "number" ||
+				!Number.isFinite(finishedAt)
+			)
+				continue;
+			results.push({
+				id,
+				profileId,
+				name,
+				score,
+				timeMs,
+				mode: entry.mode,
+				finishedAt,
+			});
+		}
+		return results;
+	} catch {
+		return [];
+	}
+}
+
+export function rankResults(results: Result[]): Result[] {
+	return [...results].sort(
+		(a, b) =>
+			b.score - a.score || a.timeMs - b.timeMs || a.finishedAt - b.finishedAt,
+	);
+}
+
+export function topResults(results: Result[], count = topCount): Result[] {
+	return rankResults(results).slice(0, count);
+}
+
+export function formatTime(timeMs: number): string {
+	const total = Math.max(0, Math.round(timeMs / 1000));
+	const minutes = Math.floor(total / 60);
+	const seconds = total % 60;
+	return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+}
+
+export function betterResult(
+	score: number,
+	timeMs: number,
+	bestScore: number | null,
+	bestTimeMs: number | null,
+): boolean {
+	if (bestScore === null || bestTimeMs === null) return true;
+	return score > bestScore || (score === bestScore && timeMs < bestTimeMs);
+}
+
+export function createProfile(
+	name: string,
+	gender: Gender,
+	save: Save = fresh,
+): Profile {
+	return {
+		id: newId(),
+		name: cleanPlayerName(name),
+		gender,
+		save: { ...save, characterId: characterForGender(gender) },
+		bestScore: null,
+		bestTimeMs: null,
+	};
+}
+
+export function readProfileStore(): ProfileStore {
+	try {
+		return restoreStore(localStorage.getItem(profilesKey));
+	} catch {
+		return emptyStore;
+	}
+}
+
+export function writeProfileStore(store: ProfileStore): void {
+	localStorage.setItem(profilesKey, JSON.stringify(store));
+}
+
+export function readResults(): Result[] {
+	try {
+		return restoreResults(localStorage.getItem(resultsKey));
+	} catch {
+		return [];
+	}
+}
+
+export function writeResults(results: Result[]): void {
+	localStorage.setItem(resultsKey, JSON.stringify(results));
+}
+
+export function readCurrentProfileId(): string {
+	try {
+		return sessionStorage.getItem(currentProfileKey) ?? "";
+	} catch {
+		return "";
+	}
+}
+
+export function writeCurrentProfileId(id: string): void {
+	try {
+		sessionStorage.setItem(currentProfileKey, id);
+	} catch {
+		// The in-memory selection still works for this visit.
+	}
+}
+
+export function readLegacySave(): Save {
+	try {
+		return restore(localStorage.getItem(storageKey));
+	} catch {
+		return fresh;
+	}
+}
+
+export function recordFinishedGame(
+	store: ProfileStore,
+	results: Result[],
+	profile: Profile,
+	score: number,
+	timeMs: number,
+	mode: Mode,
+	finishedAt: number,
+): { store: ProfileStore; results: Result[] } {
+	const result: Result = {
+		id: newId(),
+		profileId: profile.id,
+		name: profile.name,
+		score,
+		timeMs,
+		mode,
+		finishedAt,
+	};
+	const nextResults = [...results, result];
+	const nextStore: ProfileStore = {
+		schemaVersion: 1,
+		profiles: store.profiles.map((entry) =>
+			entry.id === profile.id &&
+			betterResult(score, timeMs, entry.bestScore, entry.bestTimeMs)
+				? { ...entry, bestScore: score, bestTimeMs: timeMs }
+				: entry,
+		),
+	};
+	return { store: nextStore, results: nextResults };
+}

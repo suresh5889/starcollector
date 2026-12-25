@@ -202,6 +202,16 @@ button:active:enabled {
 	font-size: clamp(18px, 3.5vmin, 34px);
 	padding: 0.4em 0.5em;
 }
+.menu {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.4em;
+}
+.menu .secondary {
+	min-height: 48px;
+	font-size: clamp(16px, 2.8vmin, 22px);
+	padding: 0.25em 0.4em;
+}
 .modes {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
@@ -816,6 +826,66 @@ dialog > .primary {
 	height: min(28dvh, 42vw, 210px);
 	max-width: 96%;
 }
+.profiles-prompt,
+.scores-prompt {
+	max-height: min(90dvh, 640px);
+	overflow: auto;
+}
+.profile-list {
+	display: grid;
+	gap: 10px;
+	margin-top: clamp(14px, 3vmin, 24px);
+}
+.profile-list button {
+	justify-content: flex-start;
+	gap: 0.7em;
+	min-height: 64px;
+	padding: 0.35em 0.7em;
+	border-radius: 20px;
+	text-align: left;
+}
+.profile-list button[aria-pressed="true"] {
+	border-color: var(--green);
+	background: #dff9bd;
+}
+.profile-list img {
+	width: 52px;
+	height: 52px;
+}
+.profile-list span {
+	display: grid;
+	gap: 0.15em;
+}
+.profile-list small {
+	font:
+		800 14px / 1.1 Nunito,
+		sans-serif;
+}
+.profiles-prompt .options,
+.scores-prompt .primary {
+	margin-top: clamp(14px, 3vmin, 24px);
+}
+.scoreboard {
+	margin: clamp(14px, 3vmin, 24px) 0 0;
+	padding: 0;
+	list-style: none;
+	display: grid;
+	gap: 8px;
+	text-align: left;
+}
+.scoreboard li {
+	display: grid;
+	gap: 0.15em;
+	padding: 0.55em 0.8em;
+	border: 2px solid #ffc674;
+	border-radius: 16px;
+	background: #fff8e8;
+}
+.scoreboard span {
+	font:
+		800 15px / 1.2 Nunito,
+		sans-serif;
+}
 aside {
 	position: fixed;
 	bottom: 0;
@@ -957,6 +1027,10 @@ aside {
 	.actions .secondary {
 		font-size: clamp(18px, min(5.4cqw, 2.85cqh), 30px);
 		min-height: clamp(48px, 6cqh, 80px);
+	}
+	.menu .secondary {
+		min-height: 48px;
+		font-size: clamp(16px, min(4.6cqw, 2.4cqh), 22px);
 	}
 	.modes button {
 		min-height: clamp(48px, 6.4cqh, 72px);
@@ -1200,6 +1274,20 @@ aside {
 		min-height: 48px;
 		padding: 0.2em 0.45em;
 	}
+	.complete .intro {
+		gap: 1cqh;
+		inset: 0 6% 1% 42%;
+	}
+	.complete .five {
+		margin-bottom: 0;
+		width: min(80%, 42cqh);
+	}
+	.complete .actions {
+		gap: 8px;
+	}
+	.complete .title-card {
+		font-size: clamp(22px, 8cqh, 36px);
+	}
 	.primary {
 		font-size: clamp(22px, 6cqh, 30px);
 	}
@@ -1341,5 +1429,12 @@ aside {
 	}
 	.gender-prompt .options img {
 		height: min(22dvh, 36vw, 140px);
+	}
+	.profile-list img {
+		width: 40px;
+		height: 40px;
+	}
+	.profile-list button {
+		min-height: 52px;
 	}
 }

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { type Adventure, storageKey } from "../src/game";
+import type { Adventure } from "../src/game";
+import { currentProfileKey, profilesKey } from "../src/profiles";
 import { bank } from "../src/questions";
 
 // Observe real Web Audio nodes without replacing the sound engine or its output.
@@ -106,8 +107,13 @@ test("each activation sounds once; cues follow the game transitions", async ({
 		.poll(() => page.evaluate(() => window.meter.peak()))
 		.toBeGreaterThan(0.09);
 	const game: Adventure = await page.evaluate(
-		(k) => JSON.parse(localStorage.getItem(k) as string).adventure,
-		storageKey,
+		({ profilesKey, currentProfileKey }) => {
+			const store = JSON.parse(localStorage.getItem(profilesKey) as string);
+			const id = sessionStorage.getItem(currentProfileKey);
+			return store.profiles.find((profile: { id: string }) => profile.id === id)
+				.save.adventure;
+		},
+		{ profilesKey, currentProfileKey },
 	);
 	for (const { starId, questionId, optionOrder } of game.assignments) {
 		const q = bank.get(questionId);

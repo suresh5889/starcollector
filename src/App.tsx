@@ -9,14 +9,7 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { Challenge } from "./Challenge";
-import {
-	createAdventure,
-	fresh,
-	reduce,
-	restore,
-	stars,
-	storageKey,
-} from "./game";
+import { createAdventure, fresh, reduce, stars } from "./game";
 import { Art, Explorer, FlowerBed, Icon, Plant, Sparkles } from "./Pictures";
 import {
 	characterForGender,
@@ -24,11 +17,23 @@ import {
 	type Gender,
 	maxPlayerName,
 	possessive,
-	readPlayerGender,
-	readPlayerName,
-	writePlayerGender,
-	writePlayerName,
 } from "./player";
+import {
+	createProfile,
+	formatTime,
+	type Profile,
+	type ProfileStore,
+	type Result,
+	readCurrentProfileId,
+	readLegacySave,
+	readProfileStore,
+	readResults,
+	recordFinishedGame,
+	topResults,
+	writeCurrentProfileId,
+	writeProfileStore,
+	writeResults,
+} from "./profiles";
 import { type Mode, modes } from "./questions";
 import { useSound } from "./SoundControl";
 import "@fontsource/fredoka/latin-700.css";
@@ -39,14 +44,6 @@ const modeLabels: Record<Mode, { title: string; ages: string }> = {
 	medium: { title: "Medium", ages: "Ages 5–8" },
 	hard: { title: "Hard", ages: "Ages 9+" },
 };
-
-function load() {
-	try {
-		return restore(localStorage.getItem(storageKey));
-	} catch {
-		return fresh;
-	}
-}
 
 function Trail({
 	collected,
@@ -102,10 +99,29 @@ function Trail({
 	);
 }
 
+function initialProfile(): {
+	store: ProfileStore;
+	results: Result[];
+	current: Profile | null;
+} {
+	const store = readProfileStore();
+	const results = readResults();
+	const current =
+		store.profiles.find((profile) => profile.id === readCurrentProfileId()) ??
+		null;
+	return { store, results, current };
+}
+
 function App() {
+	const boot = useRef(initialProfile());
+	const [store, setStore] = useState(boot.current.store);
+	const [results, setResults] = useState(boot.current.results);
+	const [currentId, setCurrentId] = useState(boot.current.current?.id ?? "");
+	const current =
+		store.profiles.find((profile) => profile.id === currentId) ?? null;
 	const [state, send] = useReducer(reduce, undefined, () => ({
 		screen: "welcome" as const,
-		save: load(),
+		save: boot.current.current?.save ?? fresh,
 	}));
 	const { save, screen, rewarded, missed, wrong } = state;
 	const sound = useSound(state);
@@ -116,36 +132,69 @@ function App() {
 	const done = resolved.length;
 	const star = rewarded ?? missed ?? done + 1;
 	const [unsaved, warn] = useState(false);
-	const [playerName, setPlayerName] = useState(readPlayerName);
-	const [gender, setGender] = useState<Gender | "">(readPlayerGender);
+	const playerName = current?.name ?? "";
+	const gender = current?.gender ?? "";
 	const [draftName, setDraftName] = useState("");
+	const [pendingName, setPendingName] = useState("");
+	const [creating, setCreating] = useState(
+		() => boot.current.store.profiles.length === 0,
+	);
+	const [picking, setPicking] = useState(
+		() =>
+			boot.current.store.profiles.length > 0 && boot.current.current === null,
+	);
 	const [mode, setMode] = useState<Mode>(adventure?.mode ?? "easy");
 	const replay = useRef<HTMLDialogElement>(null);
 	const naming = useRef<HTMLDialogElement>(null);
 	const askingGender = useRef<HTMLDialogElement>(null);
+	const profilesDialog = useRef<HTMLDialogElement>(null);
+	const scoresDialog = useRef<HTMLDialogElement>(null);
 	const nameInput = useRef<HTMLInputElement>(null);
 	const main = useRef<HTMLElement>(null);
 	const readyName = cleanPlayerName(draftName);
 	const characterId = gender ? characterForGender(gender) : "nila";
+	const askingName = creating && !pendingName;
+	const askingForGender = creating && Boolean(pendingName);
+	const ranked = topResults(results);
+	const recorded = useRef("");
+	const storeRef = useRef(store);
+	storeRef.current = store;
 
 	useLayoutEffect(() => {
-		try {
-			localStorage.setItem(storageKey, JSON.stringify(save));
-		} catch {
-			warn(true);
-		}
-	}, [save]);
+		if (!currentId) return;
+		setStore((previous) => {
+			const next: ProfileStore = {
+				schemaVersion: 1,
+				profiles: previous.profiles.map((profile) =>
+					profile.id === currentId ? { ...profile, save } : profile,
+				),
+			};
+			try {
+				writeProfileStore(next);
+			} catch {
+				warn(true);
+			}
+			return next;
+		});
+	}, [currentId, save]);
 
 	useLayoutEffect(() => {
-		if (!playerName) {
+		if (askingName) {
 			naming.current?.showModal();
 			nameInput.current?.focus({ preventScroll: true });
 			return;
 		}
-		if (!gender) {
+		naming.current?.close();
+		if (askingForGender) {
 			askingGender.current?.showModal();
 			return;
 		}
+		askingGender.current?.close();
+		if (picking) {
+			profilesDialog.current?.showModal();
+			return;
+		}
+		if (!playerName) return;
 		document.title = `${possessive(playerName)} Star Collector · Rainbow Garden`;
 		const focusTarget =
 			screen === "challenge"
@@ -156,21 +205,135 @@ function App() {
 		main.current
 			?.querySelector<HTMLElement>(focusTarget)
 			?.focus({ preventScroll: true });
-	}, [gender, missed, playerName, rewarded, screen]);
+	}, [
+		askingForGender,
+		askingName,
+		missed,
+		picking,
+		playerName,
+		rewarded,
+		screen,
+	]);
+
+	useEffect(() => {
+		if (
+			!current ||
+			screen !== "complete" ||
+			!adventure ||
+			adventure.resolvedStarIds.length !== stars.length ||
+			adventure.finishedAt !== undefined
+		)
+			return;
+		const key = `${current.id}:${adventure.startedAt ?? 0}`;
+		if (recorded.current === key) return;
+		recorded.current = key;
+		const finishedAt = Date.now();
+		const timeMs = Math.max(
+			0,
+			finishedAt - (adventure.startedAt ?? finishedAt),
+		);
+		const score = adventure.collectedStarIds.length;
+		send({ type: "finish", finishedAt });
+		setResults((previousResults) => {
+			const nextResults = recordFinishedGame(
+				storeRef.current,
+				previousResults,
+				current,
+				score,
+				timeMs,
+				adventure.mode,
+				finishedAt,
+			).results;
+			try {
+				writeResults(nextResults);
+			} catch {
+				warn(true);
+			}
+			return nextResults;
+		});
+		setStore((previousStore) => {
+			const scored = recordFinishedGame(
+				previousStore,
+				[],
+				current,
+				score,
+				timeMs,
+				adventure.mode,
+				finishedAt,
+			).store;
+			const nextStore: ProfileStore = {
+				schemaVersion: 1,
+				profiles: scored.profiles.map((profile) =>
+					profile.id === current.id
+						? {
+								...profile,
+								save: {
+									...save,
+									adventure: { ...adventure, finishedAt },
+								},
+							}
+						: profile,
+				),
+			};
+			try {
+				writeProfileStore(nextStore);
+			} catch {
+				warn(true);
+			}
+			return nextStore;
+		});
+	}, [adventure, current, save, screen]);
+
+	function selectProfile(profile: Profile) {
+		writeCurrentProfileId(profile.id);
+		setCurrentId(profile.id);
+		setCreating(false);
+		setPicking(false);
+		setPendingName("");
+		setDraftName("");
+		send({ type: "load", save: profile.save });
+		setMode(profile.save.adventure?.mode ?? "easy");
+		profilesDialog.current?.close();
+	}
 
 	function keepName(event: FormEvent) {
 		event.preventDefault();
 		if (!readyName) return;
-		writePlayerName(readyName);
-		setPlayerName(readyName);
+		setPendingName(readyName);
 		naming.current?.close();
 	}
 
 	function keepGender(choice: Gender) {
-		writePlayerGender(choice);
-		setGender(choice);
+		const legacy = store.profiles.length === 0 ? readLegacySave() : fresh;
+		const profile = createProfile(pendingName, choice, {
+			...legacy,
+			characterId: characterForGender(choice),
+		});
+		const next: ProfileStore = {
+			schemaVersion: 1,
+			profiles: [...store.profiles, profile],
+		};
+		try {
+			writeProfileStore(next);
+		} catch {
+			warn(true);
+		}
+		setStore(next);
 		askingGender.current?.close();
-		send({ type: "select", character: characterForGender(choice) });
+		selectProfile(profile);
+	}
+
+	function openProfiles() {
+		setPicking(true);
+		profilesDialog.current?.showModal();
+	}
+
+	function beginCreate() {
+		setPicking(false);
+		profilesDialog.current?.close();
+		setPendingName("");
+		setDraftName("");
+		setCreating(true);
 	}
 
 	// Keep browser/phone Back useful without leaving stale adventures in history.
@@ -228,6 +391,20 @@ function App() {
 		>
 			<Art name="sprout" /> My garden
 		</button>
+	);
+	const menu = (
+		<div className="menu">
+			<button type="button" className="secondary" onClick={openProfiles}>
+				Profiles
+			</button>
+			<button
+				type="button"
+				className="secondary"
+				onClick={() => scoresDialog.current?.showModal()}
+			>
+				Top 5
+			</button>
+		</div>
 	);
 	const title =
 		screen === "garden"
@@ -309,6 +486,7 @@ function App() {
 									{!adventure ? "Play" : done === 5 ? "Play again" : "Continue"}
 								</button>
 								{end && garden}
+								{menu}
 							</div>
 						</div>
 						{end && home}
@@ -402,6 +580,84 @@ function App() {
 						Boy
 					</button>
 				</div>
+			</dialog>
+			<dialog
+				ref={profilesDialog}
+				className="profiles-prompt"
+				aria-labelledby="ask-profile"
+				onCancel={(event) => {
+					if (!current) event.preventDefault();
+					else setPicking(false);
+				}}
+			>
+				<h2 id="ask-profile">Who is playing?</h2>
+				<div className="profile-list">
+					{store.profiles.map((profile) => (
+						<button
+							key={profile.id}
+							type="button"
+							aria-pressed={profile.id === currentId}
+							onClick={() => selectProfile(profile)}
+						>
+							<Art name={`${characterForGender(profile.gender)}-wave`} alt="" />
+							<span>
+								<b>{profile.name}</b>
+								<small>
+									{profile.gender === "boy" ? "Boy" : "Girl"}
+									{profile.bestScore !== null
+										? ` · Best ${profile.bestScore} stars`
+										: ""}
+								</small>
+							</span>
+						</button>
+					))}
+				</div>
+				<div className="options">
+					{current && (
+						<button
+							type="button"
+							className="secondary"
+							onClick={() => {
+								setPicking(false);
+								profilesDialog.current?.close();
+							}}
+						>
+							Close
+						</button>
+					)}
+					<button type="button" className="primary" onClick={beginCreate}>
+						New profile
+					</button>
+				</div>
+			</dialog>
+			<dialog
+				ref={scoresDialog}
+				className="scores-prompt"
+				aria-labelledby="top-five"
+			>
+				<h2 id="top-five">Top 5</h2>
+				{ranked.length === 0 ? (
+					<p>Finish a game to record a score.</p>
+				) : (
+					<ol className="scoreboard">
+						{ranked.map((result) => (
+							<li key={result.id}>
+								<b>{result.name}</b>
+								<span>
+									{result.score} stars · {formatTime(result.timeMs)} ·{" "}
+									{modeLabels[result.mode].title}
+								</span>
+							</li>
+						))}
+					</ol>
+				)}
+				<button
+					type="button"
+					className="primary"
+					onClick={() => scoresDialog.current?.close()}
+				>
+					Close
+				</button>
 			</dialog>
 			<dialog ref={replay} aria-labelledby="again" aria-describedby="confirm">
 				<div className="dialog-title">

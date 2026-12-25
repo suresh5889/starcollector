@@ -11,8 +11,10 @@ export type Adventure = {
 	collectedStarIds: number[];
 	resolvedStarIds: number[];
 	activeStarId: number | null;
+	startedAt?: number;
+	finishedAt?: number;
 };
-type Save = {
+export type Save = {
 	schemaVersion: 2;
 	characterId: Character;
 	adventure: Adventure | null;
@@ -62,7 +64,14 @@ export function createAdventure(
 		collectedStarIds: [],
 		resolvedStarIds: [],
 		activeStarId: null,
+		startedAt: Date.now(),
 	};
+}
+
+function readTime(value: unknown): number | undefined {
+	return typeof value === "number" && Number.isFinite(value) && value >= 0
+		? value
+		: undefined;
 }
 
 function readAdventure(
@@ -73,6 +82,8 @@ function readAdventure(
 	if (!adventure || typeof adventure !== "object") return null;
 	const data = adventure as Partial<Adventure> & {
 		collectedStarIds?: number[];
+		startedAt?: unknown;
+		finishedAt?: unknown;
 	};
 	const mode = modes.includes(data.mode as Mode)
 		? (data.mode as Mode)
@@ -129,6 +140,8 @@ function readAdventure(
 		activeStarId,
 		collectedStarIds,
 		resolvedStarIds,
+		startedAt: readTime(data.startedAt),
+		finishedAt: readTime(data.finishedAt),
 	};
 }
 
@@ -163,7 +176,9 @@ export type State = {
 };
 type Event =
 	| { type: "select"; character: Character }
+	| { type: "load"; save: Save }
 	| { type: "start"; adventure: Adventure }
+	| { type: "finish"; finishedAt: number }
 	| { type: "home" | "resume" | "flowers" | "back" | "continue" }
 	| { type: "open"; star: number }
 	| { type: "answer"; star: number; option: string }
@@ -199,6 +214,22 @@ export function reduce(state: State, action: Event): State {
 	switch (action.type) {
 		case "select":
 			return { ...state, save: { ...save, characterId: action.character } };
+		case "load":
+			return { screen: "welcome", save: action.save };
+		case "finish":
+			if (
+				!a ||
+				a.resolvedStarIds.length !== stars.length ||
+				a.finishedAt !== undefined
+			)
+				return state;
+			return {
+				...state,
+				save: {
+					...save,
+					adventure: { ...a, finishedAt: action.finishedAt },
+				},
+			};
 		case "start":
 			if (a && resolved !== stars.length) return state;
 			return {

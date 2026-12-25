@@ -1,13 +1,19 @@
 import { expect, type Page, test } from "@playwright/test";
-import { type Adventure, storageKey } from "../src/game";
+import type { Adventure } from "../src/game";
+import { currentProfileKey, profilesKey } from "../src/profiles";
 import { bank } from "../src/questions";
 
 const button = (page: Page, name: string) =>
 	page.getByRole("button", { name, exact: true });
 const saved = (page: Page): Promise<Adventure> =>
 	page.evaluate(
-		(key) => JSON.parse(localStorage.getItem(key) as string).adventure,
-		storageKey,
+		({ profilesKey, currentProfileKey }) => {
+			const store = JSON.parse(localStorage.getItem(profilesKey) as string);
+			const id = sessionStorage.getItem(currentProfileKey);
+			return store.profiles.find((profile: { id: string }) => profile.id === id)
+				.save.adventure;
+		},
+		{ profilesKey, currentProfileKey },
 	);
 
 async function enterName(
@@ -239,7 +245,7 @@ test("read/write failures leave an in-memory game and one notice", async ({
 test("browser Back, rapid clicks and a corrupt save", async ({ page }) => {
 	await page.goto("/");
 	await enterName(page);
-	await page.evaluate((key) => localStorage.setItem(key, "{"), storageKey);
+	await page.evaluate((key) => localStorage.setItem(key, "{"), profilesKey);
 	await page.reload();
 	await enterName(page);
 	await button(page, "Play").click();
@@ -278,24 +284,78 @@ test("asks for a name once per session and never defaults to Nila", async ({
 	).toHaveCount(0);
 	await expect(page.getByRole("heading", { level: 1 })).toContainText("Ravi's");
 	await expect(page.getByAltText("Ravi in blue overalls")).toBeVisible();
-	const stored = await page.evaluate(() => ({
-		name: sessionStorage.getItem("star-collector:player-name"),
-		gender: sessionStorage.getItem("star-collector:player-gender"),
-		localName: localStorage.getItem("star-collector:player-name"),
-		localGender: localStorage.getItem("star-collector:player-gender"),
-	}));
-	expect(stored).toEqual({
-		name: "Ravi",
-		gender: "boy",
-		localName: null,
-		localGender: null,
-	});
+	const stored = await page.evaluate(
+		({ profilesKey, currentProfileKey }) => ({
+			current: sessionStorage.getItem(currentProfileKey),
+			profiles: JSON.parse(localStorage.getItem(profilesKey) as string)
+				.profiles,
+			localName: localStorage.getItem("star-collector:player-name"),
+			localGender: localStorage.getItem("star-collector:player-gender"),
+		}),
+		{ profilesKey, currentProfileKey },
+	);
+	expect(stored.profiles).toHaveLength(1);
+	expect(stored.profiles[0].name).toBe("Ravi");
+	expect(stored.profiles[0].gender).toBe("boy");
+	expect(stored.current).toBe(stored.profiles[0].id);
+	expect(stored.localName).toBeNull();
+	expect(stored.localGender).toBeNull();
 	const next = await context.newPage();
 	await next.goto("/");
 	await expect(
-		next.getByRole("dialog", { name: "What is your name?" }),
+		next.getByRole("dialog", { name: "Who is playing?" }),
 	).toBeVisible();
 	await next.close();
+});
+
+test("creates two profiles, switches progress, and shows top 5 results", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await enterName(page, "Maya", "Girl");
+	await button(page, "Play").click();
+	await button(page, "Star 1: Ready").click();
+	const first = await saved(page);
+	const q = bank.get(first.assignments[0].questionId);
+	await button(page, q?.correct as string).click();
+	await button(page, "Continue").click();
+	await button(page, "Home").click();
+	await button(page, "Profiles").click();
+	await button(page, "New profile").click();
+	await enterName(page, "Ravi", "Boy");
+	await expect(page.getByRole("heading", { level: 1 })).toContainText("Ravi's");
+	await expect(page.getByAltText("Ravi in blue overalls")).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Play", exact: true }),
+	).toBeVisible();
+	await button(page, "Profiles").click();
+	await page.getByRole("button", { name: /Maya/ }).click();
+	await expect(page.getByRole("heading", { level: 1 })).toContainText("Maya's");
+	await expect(page.getByAltText("Maya in sunny yellow")).toBeVisible();
+	await button(page, "Continue").click();
+	expect((await saved(page)).collectedStarIds).toEqual([1]);
+	const remaining = await saved(page);
+	for (const { starId, questionId } of remaining.assignments) {
+		if (starId === 1) continue;
+		await button(page, `Star ${starId}: Ready`).click();
+		await button(page, bank.get(questionId)?.correct as string).click();
+		await button(page, "Continue").click();
+	}
+	await expect(page.getByRole("heading", { level: 1 })).toContainText(
+		"Great job,",
+	);
+	await button(page, "Top 5").click();
+	const board = page.getByRole("dialog", { name: "Top 5" });
+	await expect(board).toBeVisible();
+	await expect(board.getByText("Maya")).toBeVisible();
+	await expect(board.getByText(/5 stars/)).toBeVisible();
+	await expect(board.getByText(/Easy/)).toBeVisible();
+	await button(page, "Close").click();
+	await page.reload();
+	await button(page, "Top 5").click();
+	await expect(page.getByRole("dialog", { name: "Top 5" })).toContainText(
+		"Maya",
+	);
 });
 
 test("medium uses a five-second timer and one attempt", async ({ page }) => {
