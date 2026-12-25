@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "A five-star learning adventure in Rainbow Garden",
   "scripts": {
-    "test": "vitest run tests/game.test.ts tests/player.test.ts tests/profiles.test.ts",
+    "test": "vitest run tests/game.test.ts tests/player.test.ts tests/profiles.test.ts tests/garden.test.ts",
     "dev": "vite",
     "preview": "vite preview",
     "build": "tsc --noEmit && vite build",

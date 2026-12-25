@@ -111,6 +111,7 @@ for (const [width, height] of [
 			await tap("Play");
 			await tap("My garden");
 			await expect(page.locator(".bed .bloom")).toHaveCount(0);
+			await expect(page.locator(".bed .plant")).toHaveCount(5);
 			await tap("Back");
 			const original = await saved(page);
 			for (const { starId, questionId, optionOrder } of original.assignments) {
@@ -162,7 +163,7 @@ for (const [width, height] of [
 				if (starId === 3) {
 					await tap("My garden");
 					await checkLayout(page);
-					await expect(page.locator(".bed .bloom")).toHaveCount(3);
+					await expect(page.locator(".bed .bloom")).toHaveCount(9);
 					await tap("Back");
 				}
 			}
@@ -175,7 +176,7 @@ for (const [width, height] of [
 			await expect(page.getByAltText("Gold star")).toHaveCount(5);
 			await checkLayout(page);
 			await tap("My garden");
-			await expect(page.locator(".bed .bloom")).toHaveCount(5);
+			await expect(page.locator(".bed .bloom")).toHaveCount(15);
 			await tap("Back");
 			await tap("Play again");
 			await checkLayout(page);
@@ -351,8 +352,10 @@ test("creates two profiles, switches progress, and shows top 5 results", async (
 	const board = page.getByRole("dialog", { name: "Top 5" });
 	await expect(board).toBeVisible();
 	await expect(board.getByText("Maya")).toBeVisible();
+	await expect(board.getByText("1", { exact: true })).toBeVisible();
 	await expect(board.getByText(/5 stars/)).toBeVisible();
 	await expect(board.getByText(/Easy/)).toBeVisible();
+	await expect(board.locator(".score-time")).toBeVisible();
 	await button(page, "Close").click();
 	await page.reload();
 	await button(page, "Top 5").click();

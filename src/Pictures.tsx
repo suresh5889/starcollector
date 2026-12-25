@@ -31,6 +31,8 @@ const paths = {
 	check: "M4 12L10 18L21 6",
 	back: "M11 4L3 12L11 20M4 12H21",
 	next: "M13 4L21 12L13 20M20 12H3",
+	trash:
+		"M9 3h6l1 2h5v2H3V5h5l1-2zm-3 6h12v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9zm3 2v8h2v-8H9zm4 0v8h2v-8h-2z",
 };
 export function Icon({ name }: { name: keyof typeof paths }) {
 	const line = ["check", "back", "next"].includes(name);
@@ -73,6 +75,28 @@ export function Explorer({
 }
 
 const flowers = ["red", "blue", "yellow", "pink", "purple"];
+const gardenSlotIds = [
+	"g1",
+	"g2",
+	"g3",
+	"g4",
+	"g5",
+	"g6",
+	"g7",
+	"g8",
+	"g9",
+	"g10",
+	"g11",
+	"g12",
+	"g13",
+	"g14",
+	"g15",
+] as const;
+export const gardenSlots = gardenSlotIds.length;
+export function gardenBloomCount(starCount: number): number {
+	const starsWon = Math.max(0, Math.min(stars.length, starCount));
+	return starsWon * 3;
+}
 export function Plant({
 	star,
 	bloom = true,
@@ -89,14 +113,41 @@ export function Plant({
 		/>
 	);
 }
-export function FlowerBed({ collected }: { collected: number[] }) {
+export function FlowerBed({
+	collected,
+	lush = false,
+}: {
+	collected: number[];
+	lush?: boolean;
+}) {
+	if (!lush) {
+		return (
+			<div className="bed">
+				{stars.map((star) => (
+					<div className="spot" key={star}>
+						<Plant star={star} bloom={collected.includes(star)} />
+					</div>
+				))}
+			</div>
+		);
+	}
+	const blooms = gardenBloomCount(collected.length);
 	return (
-		<div className="bed">
-			{stars.map((star) => (
-				<div className="spot" key={star}>
-					<Plant star={star} bloom={collected.includes(star)} />
-				</div>
-			))}
+		<div className="bed lush">
+			{gardenSlotIds.map((id, index) => {
+				const star = (index % stars.length) + 1;
+				const bloom = index < blooms;
+				const bud = blooms === 0 && index < stars.length;
+				return (
+					<div className="spot" key={id}>
+						{bloom ? (
+							<Plant star={star} bloom />
+						) : bud ? (
+							<Plant star={star} bloom={false} />
+						) : null}
+					</div>
+				);
+			})}
 		</div>
 	);
 }

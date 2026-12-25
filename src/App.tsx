@@ -587,7 +587,7 @@ function App() {
 								{!rewarded && !missed && back}
 							</>
 						)}
-						{screen === "flowers" && <FlowerBed collected={collected} />}
+						{screen === "flowers" && <FlowerBed collected={collected} lush />}
 					</>
 				)}
 			</main>
@@ -647,6 +647,7 @@ function App() {
 						<div className="profile-row" key={profile.id}>
 							<button
 								type="button"
+								className="pick-profile"
 								aria-pressed={profile.id === currentId}
 								onClick={() => selectProfile(profile)}
 							>
@@ -666,11 +667,12 @@ function App() {
 							</button>
 							<button
 								type="button"
-								className="secondary delete-profile"
+								className="round delete-profile"
 								aria-label={`Delete ${profile.name}`}
+								title={`Delete ${profile.name}`}
 								onClick={() => askDelete(profile)}
 							>
-								Delete
+								<Icon name="trash" />
 							</button>
 						</div>
 					))}
@@ -722,16 +724,34 @@ function App() {
 				className="scores-prompt"
 				aria-labelledby="top-five"
 			>
-				<h2 id="top-five">Top 5</h2>
+				<div className="scores-head">
+					<Art name="star" alt="" />
+					<h2 id="top-five">Top 5</h2>
+					<Art name="star" alt="" />
+				</div>
 				{ranked.length === 0 ? (
 					<p>Finish a game to record a score.</p>
 				) : (
 					<ol className="scoreboard">
-						{ranked.map((result) => (
-							<li key={result.id}>
-								<b>{result.name}</b>
-								<span>
-									{result.score} stars · {formatTime(result.timeMs)} ·{" "}
+						{ranked.map((result, index) => (
+							<li key={result.id} className={`place place-${index + 1}`}>
+								<span className="rank">{index + 1}</span>
+								<div className="score-main">
+									<b>{result.name}</b>
+								</div>
+								<span className="score-stars">
+									{stars.map((star) => (
+										<Art
+											key={star}
+											name="star"
+											alt=""
+											className={star <= result.score ? "" : "missed-star"}
+										/>
+									))}
+									<small>{result.score} stars</small>
+								</span>
+								<span className="score-time">{formatTime(result.timeMs)}</span>
+								<span className="score-mode">
 									{modeLabels[result.mode].title}
 								</span>
 							</li>
