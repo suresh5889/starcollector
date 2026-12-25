@@ -25,10 +25,11 @@ function launch(mode: "easy" | "medium" | "hard" = "easy"): State {
 
 test("every question has a unique ID, a hint and exactly one correct choice", () => {
 	expect(bank.size).toBe(questions.length);
-	expect(bank.size).toBeGreaterThanOrEqual(15);
+	expect(bank.size).toBe(300);
 	for (const mode of modes) {
 		const pool = questionsFor(mode);
-		expect(pool.length).toBeGreaterThanOrEqual(5);
+		expect(pool.length).toBe(100);
+		expect(new Set(pool.map((q) => q.id)).size).toBe(100);
 		expect(new Set(pool.map((q) => q.category))).toEqual(new Set(categories));
 	}
 	for (const q of questions) {
@@ -37,6 +38,25 @@ test("every question has a unique ID, a hint and exactly one correct choice", ()
 		expect(q.hint).toBeTruthy();
 		if (q.category === "counting" && q.items)
 			expect(q.items.filter((i) => i !== "+").length).toBe(Number(q.correct));
+	}
+});
+
+test("two draws from a mode bank of 100 can pick different questions", () => {
+	for (const mode of modes) {
+		const first = createAdventure(null, mode)
+			.assignments.map((a) => a.questionId)
+			.join();
+		let differed = false;
+		for (let i = 0; i < 40; i++) {
+			const next = createAdventure(null, mode)
+				.assignments.map((a) => a.questionId)
+				.join();
+			if (next !== first) {
+				differed = true;
+				break;
+			}
+		}
+		expect(differed).toBe(true);
 	}
 });
 
