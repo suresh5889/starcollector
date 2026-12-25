@@ -59,16 +59,15 @@ export function Explorer({
 	playerName: string;
 }) {
 	const who = playerName || "Explorer";
+	const look =
+		character === "rio"
+			? `${who} in blue overalls`
+			: character === "violet"
+				? `${who} in purple with a hat`
+				: `${who} in sunny yellow`;
 	return (
 		<div className={`explorer ${pose}`}>
-			<Art
-				name={`${character}-${pose}`}
-				alt={
-					character === "nila"
-						? `${who} in sunny yellow`
-						: `${who} in purple with a hat`
-				}
-			/>
+			<Art name={`${character}-${pose}`} alt={look} />
 		</div>
 	);
 }
@@ -90,12 +89,12 @@ export function Plant({
 		/>
 	);
 }
-export function FlowerBed({ count }: { count: number }) {
+export function FlowerBed({ collected }: { collected: number[] }) {
 	return (
 		<div className="bed">
 			{stars.map((star) => (
 				<div className="spot" key={star}>
-					<Plant star={star} bloom={count >= star} />
+					<Plant star={star} bloom={collected.includes(star)} />
 				</div>
 			))}
 		</div>
@@ -109,7 +108,20 @@ const pictures: Record<string, string> = {
 };
 
 export function Picture({ label }: { label: string }) {
-	if (["Circle", "Triangle", "Square", "Red", "Blue", "Yellow"].includes(label))
+	if (
+		[
+			"Circle",
+			"Triangle",
+			"Square",
+			"Rectangle",
+			"Oval",
+			"Pentagon",
+			"Hexagon",
+			"Red",
+			"Blue",
+			"Yellow",
+		].includes(label)
+	)
 		return <span className={`shape ${label}`} />;
 	if (label === "+" || label === "?") return <span>{label}</span>;
 	return (

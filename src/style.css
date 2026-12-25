@@ -202,6 +202,69 @@ button:active:enabled {
 	font-size: clamp(18px, 3.5vmin, 34px);
 	padding: 0.4em 0.5em;
 }
+.modes {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 0.4em;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+}
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+.modes button {
+	flex-direction: column;
+	gap: 0.05em;
+	min-height: 48px;
+	padding: 0.28em 0.2em;
+	border-radius: 18px;
+	font-size: clamp(14px, 2.4vmin, 20px);
+	line-height: 1.05;
+}
+.modes button small {
+	font:
+		800 clamp(11px, 1.8vmin, 14px) / 1 Nunito,
+		sans-serif;
+}
+.modes button[aria-pressed="true"] {
+	border-color: var(--green);
+	background: #dff9bd;
+}
+.timer {
+	min-width: 3.2em;
+	min-height: 48px;
+	padding: 0.2em 0.7em;
+	border: 3px solid #fff7bd;
+	border-radius: 100px;
+	background: #fff4c8;
+	font:
+		700 clamp(22px, 4vmin, 34px) / 1 Fredoka,
+		Nunito,
+		sans-serif;
+}
+.timer.soon {
+	background: #ffd0c8;
+	border-color: #fff2f3;
+}
+.missed-star {
+	opacity: 0.28;
+	filter: grayscale(1);
+}
+.prize.miss p {
+	margin: 0.4em 0 0.8em;
+	font-size: clamp(16px, 2.6vmin, 22px);
+	text-align: center;
+}
 .explorer {
 	position: absolute;
 	height: min(81%, 60cqw);
@@ -411,6 +474,7 @@ h2 {
 }
 .stimulus {
 	gap: 1cqmin;
+	flex-wrap: wrap;
 	font-size: clamp(26px, 6cqmin, 56px);
 }
 .stimulus > *,
@@ -501,6 +565,32 @@ h2 {
 .shape.Triangle {
 	border-radius: 0;
 	clip-path: polygon(50% 3%, 100% 94%, 0 94%);
+}
+.shape.Rectangle {
+	border-radius: 12%;
+	background-color: #3cb44a;
+	width: 92%;
+	max-width: 92%;
+	height: 58%;
+	max-height: 58%;
+}
+.shape.Oval {
+	border-radius: 50%;
+	background-color: #f08a24;
+	width: 92%;
+	max-width: 92%;
+	height: 62%;
+	max-height: 62%;
+}
+.shape.Pentagon {
+	border-radius: 0;
+	background-color: #7b4dff;
+	clip-path: polygon(50% 4%, 98% 38%, 80% 96%, 20% 96%, 2% 38%);
+}
+.shape.Hexagon {
+	border-radius: 0;
+	background-color: #1aa6a6;
+	clip-path: polygon(25% 6%, 75% 6%, 98% 50%, 75% 94%, 25% 94%, 2% 50%);
 }
 .feedback {
 	height: 10cqmin;
@@ -714,6 +804,18 @@ dialog > .primary {
 	filter: grayscale(0.25);
 	opacity: 0.72;
 }
+.gender-prompt .options button {
+	flex-direction: column;
+	border-radius: 20px;
+	padding: 0.5em 0.2em 0.7em;
+	background: #ffedcc;
+	border: 3px solid #ffc674;
+	box-shadow: none;
+}
+.gender-prompt .options img {
+	height: min(28dvh, 42vw, 210px);
+	max-width: 96%;
+}
 aside {
 	position: fixed;
 	bottom: 0;
@@ -855,6 +957,9 @@ aside {
 	.actions .secondary {
 		font-size: clamp(18px, min(5.4cqw, 2.85cqh), 30px);
 		min-height: clamp(48px, 6cqh, 80px);
+	}
+	.modes button {
+		min-height: clamp(48px, 6.4cqh, 72px);
 	}
 	.welcome > .garden-link {
 		top: 1%;
@@ -1233,5 +1338,8 @@ aside {
 	}
 	.name-prompt input {
 		min-height: 48px;
+	}
+	.gender-prompt .options img {
+		height: min(22dvh, 36vw, 140px);
 	}
 }

@@ -8,44 +8,59 @@ import {
 	type State,
 	stars,
 } from "../src/game";
-import { bank, categories, questions } from "../src/questions";
+import {
+	bank,
+	categories,
+	modes,
+	questions,
+	questionsFor,
+} from "../src/questions";
 
-function launch(): State {
+function launch(mode: "easy" | "medium" | "hard" = "easy"): State {
 	return reduce(
 		{ screen: "welcome", save: { ...fresh, characterId: "violet" } },
-		{ type: "start", adventure: createAdventure(null) },
+		{ type: "start", adventure: createAdventure(null, mode) },
 	);
 }
 
 test("every question has a unique ID, a hint and exactly one correct choice", () => {
 	expect(bank.size).toBe(questions.length);
 	expect(bank.size).toBeGreaterThanOrEqual(15);
+	for (const mode of modes) {
+		const pool = questionsFor(mode);
+		expect(pool.length).toBeGreaterThanOrEqual(5);
+		expect(new Set(pool.map((q) => q.category))).toEqual(new Set(categories));
+	}
 	for (const q of questions) {
 		expect(new Set(q.options).size).toBe(3);
 		expect(q.options).toContain(q.correct);
 		expect(q.hint).toBeTruthy();
-		if (q.category === "counting")
-			expect(q.items?.filter((i) => i !== "+").length).toBe(Number(q.correct));
+		if (q.category === "counting" && q.items)
+			expect(q.items.filter((i) => i !== "+").length).toBe(Number(q.correct));
 	}
 });
 
 test("each draw covers all categories and at least one new question", () => {
-	let last: Adventure | null = null;
-	for (let i = 0; i < 250; i++) {
-		const next: Adventure = createAdventure(last);
-		const ids = next.assignments.map((a) => a.questionId);
-		expect(new Set(ids).size).toBe(5);
-		expect(new Set(ids.map((id) => bank.get(id)?.category))).toEqual(
-			new Set(categories),
-		);
-		expect(
-			ids.some((id) => !last?.assignments.some((a) => a.questionId === id)),
-		).toBe(true);
-		for (const a of next.assignments)
-			expect(new Set(a.optionOrder)).toEqual(
-				new Set(bank.get(a.questionId)?.options),
+	for (const mode of modes) {
+		let last: Adventure | null = null;
+		for (let i = 0; i < 80; i++) {
+			const next: Adventure = createAdventure(last, mode);
+			const ids = next.assignments.map((a) => a.questionId);
+			expect(next.mode).toBe(mode);
+			expect(new Set(ids).size).toBe(5);
+			expect(new Set(ids.map((id) => bank.get(id)?.category))).toEqual(
+				new Set(categories),
 			);
-		last = next;
+			expect(ids.every((id) => bank.get(id)?.mode === mode)).toBe(true);
+			expect(
+				ids.some((id) => !last?.assignments.some((a) => a.questionId === id)),
+			).toBe(true);
+			for (const a of next.assignments)
+				expect(new Set(a.optionOrder)).toEqual(
+					new Set(bank.get(a.questionId)?.options),
+				);
+			last = next;
+		}
 	}
 });
 
@@ -78,6 +93,32 @@ test("locked stars, retries, Home and Back preserve identity, choices and score"
 	expect(
 		reduce(back, { type: "start", adventure: createAdventure(null) }),
 	).toBe(back);
+});
+
+test("medium and hard allow one attempt and continue without a star", () => {
+	for (const mode of ["medium", "hard"] as const) {
+		let state = launch(mode);
+		state = reduce(state, { type: "open", star: 1 });
+		const a = state.save.adventure?.assignments[0];
+		if (!a) throw new Error("No question");
+		const wrong = a.optionOrder.find(
+			(o) => o !== bank.get(a.questionId)?.correct,
+		) as string;
+		const missed = reduce(state, { type: "answer", option: wrong, star: 1 });
+		expect(missed.missed).toBe(1);
+		expect(missed.save.adventure?.collectedStarIds).toEqual([]);
+		expect(missed.save.adventure?.resolvedStarIds).toEqual([1]);
+		expect(
+			reduce(missed, { type: "answer", option: a.optionOrder[0], star: 1 }),
+		).toBe(missed);
+		const next = reduce(missed, { type: "continue" });
+		expect(next.screen).toBe("garden");
+		const timed = reduce(next, { type: "open", star: 2 });
+		const expired = reduce(timed, { type: "timeout", star: 2 });
+		expect(expired.missed).toBe(2);
+		expect(expired.save.adventure?.collectedStarIds).toEqual([]);
+		expect(expired.save.adventure?.resolvedStarIds).toEqual([1, 2]);
+	}
 });
 
 test("rewards are atomic, persist before Continue and cannot be collected twice", () => {
@@ -116,7 +157,7 @@ test("invalid saves recover safely, even when nested fields are malformed", () =
 	const a = createAdventure(null);
 	const save = { ...fresh, characterId: "violet", adventure: a };
 	const noShapes = questions
-		.filter((q) => q.category !== "shape")
+		.filter((q) => q.mode === "easy" && q.category !== "shape")
 		.slice(0, 5)
 		.map((q, i) => ({
 			questionId: q.id,
@@ -126,9 +167,8 @@ test("invalid saves recover safely, even when nested fields are malformed", () =
 	for (const patch of [
 		{ assignments: noShapes },
 		{ collectedStarIds: [1, 1] },
-		{ collectedStarIds: [2] },
+		{ collectedStarIds: [2], resolvedStarIds: [2] },
 		{ activeStarId: 2 },
-		{ activeStarId: undefined, collectedStarIds: stars },
 		{ assignments: [null, ...a.assignments.slice(1)] },
 		{
 			assignments: a.assignments.map((q) => ({
@@ -153,7 +193,7 @@ test("invalid saves recover safely, even when nested fields are malformed", () =
 		null,
 		"{",
 		"null",
-		JSON.stringify({ ...save, schemaVersion: 2 }),
+		JSON.stringify({ ...save, schemaVersion: 3 }),
 		JSON.stringify({ ...save, characterId: "unknown" }),
 	])
 		expect(restore(raw)).toEqual(fresh);

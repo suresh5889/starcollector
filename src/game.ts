@@ -1,22 +1,24 @@
-import { bank, categories, questions } from "./questions";
+import { bank, categories, type Mode, modes, questionsFor } from "./questions";
 
 export const storageKey = "nila-star-collector:v1";
-export const characters = ["nila", "violet"] as const;
+export const characters = ["nila", "violet", "rio"] as const;
 export type Character = (typeof characters)[number];
 export const stars = [1, 2, 3, 4, 5] as const;
 type Assignment = { starId: number; questionId: string; optionOrder: string[] };
 export type Adventure = {
+	mode: Mode;
 	assignments: Assignment[];
 	collectedStarIds: number[];
+	resolvedStarIds: number[];
 	activeStarId: number | null;
 };
 type Save = {
-	schemaVersion: 1;
+	schemaVersion: 2;
 	characterId: Character;
 	adventure: Adventure | null;
 };
 export const fresh: Save = {
-	schemaVersion: 1,
+	schemaVersion: 2,
 	characterId: "nila",
 	adventure: null,
 };
@@ -30,8 +32,15 @@ function shuffle<T>(items: T[]): T[] {
 	return result;
 }
 
-export function createAdventure(previous: Adventure | null): Adventure {
-	const pool = shuffle(questions);
+function sequential(ids: number[]): boolean {
+	return ids.every((id, i) => id === i + 1 && id <= stars.length);
+}
+
+export function createAdventure(
+	previous: Adventure | null,
+	mode: Mode = previous?.mode ?? "easy",
+): Adventure {
+	const pool = shuffle(questionsFor(mode));
 	const picks = categories.map(
 		(category) =>
 			pool.find((q) => q.category === category) as (typeof pool)[number],
@@ -44,13 +53,82 @@ export function createAdventure(previous: Adventure | null): Adventure {
 	);
 	if (!extra) throw new Error("Not enough questions");
 	return {
+		mode,
 		assignments: shuffle([...picks, extra]).map((q, i) => ({
 			starId: i + 1,
 			questionId: q.id,
 			optionOrder: shuffle(q.options),
 		})),
 		collectedStarIds: [],
+		resolvedStarIds: [],
 		activeStarId: null,
+	};
+}
+
+function readAdventure(
+	adventure: unknown,
+	fallbackMode: Mode,
+): Adventure | null {
+	if (adventure === null) return null;
+	if (!adventure || typeof adventure !== "object") return null;
+	const data = adventure as Partial<Adventure> & {
+		collectedStarIds?: number[];
+	};
+	const mode = modes.includes(data.mode as Mode)
+		? (data.mode as Mode)
+		: fallbackMode;
+	const assignments = data.assignments;
+	const collectedStarIds = data.collectedStarIds;
+	const resolvedStarIds = Array.isArray(data.resolvedStarIds)
+		? data.resolvedStarIds
+		: collectedStarIds;
+	const activeStarId = data.activeStarId ?? null;
+	if (
+		!Array.isArray(assignments) ||
+		assignments.length !== stars.length ||
+		!Array.isArray(collectedStarIds) ||
+		!Array.isArray(resolvedStarIds) ||
+		!sequential(resolvedStarIds) ||
+		collectedStarIds.some(
+			(id, i) =>
+				!resolvedStarIds.includes(id) ||
+				id < 1 ||
+				id > stars.length ||
+				(i > 0 && id <= collectedStarIds[i - 1]),
+		) ||
+		(activeStarId !== null &&
+			(resolvedStarIds.length === stars.length ||
+				activeStarId !== stars[resolvedStarIds.length]))
+	)
+		return null;
+	const seen = new Set<string>();
+	const covered = new Set<string>();
+	for (const [i, a] of assignments.entries()) {
+		const q = bank.get(a.questionId);
+		if (
+			a.starId !== i + 1 ||
+			!q ||
+			q.mode !== mode ||
+			seen.has(q.id) ||
+			!Array.isArray(a.optionOrder) ||
+			a.optionOrder.length !== 3 ||
+			!q.options.every((o) => a.optionOrder.includes(o))
+		)
+			return null;
+		seen.add(q.id);
+		covered.add(q.category);
+	}
+	if (covered.size !== categories.length) return null;
+	return {
+		mode,
+		assignments: assignments.map(({ starId, questionId, optionOrder }) => ({
+			starId,
+			questionId,
+			optionOrder,
+		})),
+		activeStarId,
+		collectedStarIds,
+		resolvedStarIds,
 	};
 }
 
@@ -58,52 +136,17 @@ export function restore(raw: string | null): Save {
 	if (!raw) return fresh;
 	try {
 		const data = JSON.parse(raw);
-		if (data?.schemaVersion !== 1 || !characters.includes(data.characterId))
-			return fresh;
-		const { characterId, adventure } = data;
-		if (adventure === null) return { ...fresh, characterId };
-		const { assignments, collectedStarIds, activeStarId } =
-			adventure as Adventure;
-		if (
-			!Array.isArray(assignments) ||
-			assignments.length !== stars.length ||
-			!Array.isArray(collectedStarIds) ||
-			collectedStarIds.some((s, i) => s !== i + 1 || s > stars.length) ||
-			(activeStarId !== null &&
-				(collectedStarIds.length === stars.length ||
-					activeStarId !== stars[collectedStarIds.length]))
-		)
-			return fresh;
-		const seen = new Set<string>();
-		const covered = new Set<string>();
-		for (const [i, a] of assignments.entries()) {
-			const q = bank.get(a.questionId);
-			if (
-				a.starId !== i + 1 ||
-				!q ||
-				seen.has(q.id) ||
-				!Array.isArray(a.optionOrder) ||
-				a.optionOrder.length !== 3 ||
-				!q.options.every((o) => a.optionOrder.includes(o))
-			)
-				return fresh;
-			seen.add(q.id);
-			covered.add(q.category);
+		if (!characters.includes(data?.characterId)) return fresh;
+		const { characterId } = data;
+		if (data.schemaVersion === 1) {
+			if (data.adventure === null) return { ...fresh, characterId };
+			const adventure = readAdventure(data.adventure, "easy");
+			return adventure ? { ...fresh, characterId, adventure } : fresh;
 		}
-		if (covered.size !== categories.length) return fresh;
-		return {
-			...fresh,
-			characterId,
-			adventure: {
-				assignments: assignments.map(({ starId, questionId, optionOrder }) => ({
-					starId,
-					questionId,
-					optionOrder,
-				})),
-				activeStarId,
-				collectedStarIds,
-			},
-		};
+		if (data.schemaVersion !== 2) return fresh;
+		if (data.adventure === null) return { ...fresh, characterId };
+		const adventure = readAdventure(data.adventure, "easy");
+		return adventure ? { ...fresh, characterId, adventure } : fresh;
 	} catch {
 		return fresh;
 	}
@@ -116,24 +159,48 @@ export type State = {
 	screen: Screen;
 	wrong?: string;
 	rewarded?: number;
+	missed?: number;
 };
 type Event =
 	| { type: "select"; character: Character }
 	| { type: "start"; adventure: Adventure }
 	| { type: "home" | "resume" | "flowers" | "back" | "continue" }
 	| { type: "open"; star: number }
-	| { type: "answer"; star: number; option: string };
+	| { type: "answer"; star: number; option: string }
+	| { type: "timeout"; star: number };
+
+function closeStar(state: State, star: number, collected: boolean): State {
+	const a = state.save.adventure;
+	if (!a) return state;
+	return {
+		screen: state.screen,
+		rewarded: collected ? star : undefined,
+		missed: collected ? undefined : star,
+		wrong: collected ? undefined : state.wrong,
+		save: {
+			...state.save,
+			adventure: {
+				...a,
+				collectedStarIds: collected
+					? [...a.collectedStarIds, star]
+					: a.collectedStarIds,
+				resolvedStarIds: [...a.resolvedStarIds, star],
+				activeStarId: null,
+			},
+		},
+	};
+}
 
 export function reduce(state: State, action: Event): State {
 	const { save, screen } = state;
 	const a = save.adventure;
-	const count = a?.collectedStarIds.length ?? 0;
-	const map = count === stars.length ? "complete" : "garden";
+	const resolved = a?.resolvedStarIds.length ?? 0;
+	const map = resolved === stars.length ? "complete" : "garden";
 	switch (action.type) {
 		case "select":
 			return { ...state, save: { ...save, characterId: action.character } };
 		case "start":
-			if (a && count !== stars.length) return state;
+			if (a && resolved !== stars.length) return state;
 			return {
 				screen: "garden",
 				save: { ...save, adventure: action.adventure },
@@ -151,7 +218,7 @@ export function reduce(state: State, action: Event): State {
 		case "flowers":
 			return a ? { screen: "flowers", save } : state;
 		case "open":
-			if (!a || screen !== "garden" || action.star !== stars[count])
+			if (!a || screen !== "garden" || action.star !== stars[resolved])
 				return state;
 			return {
 				screen: "challenge",
@@ -162,29 +229,34 @@ export function reduce(state: State, action: Event): State {
 				!a ||
 				screen !== "challenge" ||
 				action.star !== a.activeStarId ||
-				action.star !== stars[count] ||
-				a.collectedStarIds.includes(action.star)
+				action.star !== stars[resolved] ||
+				a.resolvedStarIds.includes(action.star) ||
+				state.rewarded ||
+				state.missed
 			)
 				return state;
-			const assignment = a.assignments[count];
+			const assignment = a.assignments[resolved];
 			if (!assignment.optionOrder.includes(action.option)) return state;
-			if (bank.get(assignment.questionId)?.correct !== action.option)
-				return { ...state, wrong: action.option };
-			// Award and close atomically. Feedback is transient, not part of the save.
-			return {
-				screen,
-				rewarded: action.star,
-				save: {
-					...save,
-					adventure: {
-						...a,
-						collectedStarIds: [...a.collectedStarIds, action.star],
-						activeStarId: null,
-					},
-				},
-			};
+			const correct =
+				bank.get(assignment.questionId)?.correct === action.option;
+			if (correct) return closeStar(state, action.star, true);
+			if (a.mode === "easy") return { ...state, wrong: action.option };
+			return closeStar({ ...state, wrong: action.option }, action.star, false);
+		}
+		case "timeout": {
+			if (
+				!a ||
+				a.mode === "easy" ||
+				screen !== "challenge" ||
+				action.star !== a.activeStarId ||
+				action.star !== stars[resolved] ||
+				state.rewarded ||
+				state.missed
+			)
+				return state;
+			return closeStar({ ...state, wrong: "timeout" }, action.star, false);
 		}
 		case "continue":
-			return state.rewarded ? { screen: map, save } : state;
+			return state.rewarded || state.missed ? { screen: map, save } : state;
 	}
 }

@@ -1,5 +1,6 @@
 import {
 	type FormEvent,
+	useCallback,
 	useEffect,
 	useLayoutEffect,
 	useReducer,
@@ -9,7 +10,6 @@ import {
 import { createRoot } from "react-dom/client";
 import { Challenge } from "./Challenge";
 import {
-	characters,
 	createAdventure,
 	fresh,
 	reduce,
@@ -19,15 +19,26 @@ import {
 } from "./game";
 import { Art, Explorer, FlowerBed, Icon, Plant, Sparkles } from "./Pictures";
 import {
+	characterForGender,
 	cleanPlayerName,
+	type Gender,
 	maxPlayerName,
 	possessive,
+	readPlayerGender,
 	readPlayerName,
+	writePlayerGender,
 	writePlayerName,
 } from "./player";
+import { type Mode, modes } from "./questions";
 import { useSound } from "./SoundControl";
 import "@fontsource/fredoka/latin-700.css";
 import "./style.css";
+
+const modeLabels: Record<Mode, { title: string; ages: string }> = {
+	easy: { title: "Easy", ages: "Ages 3–5" },
+	medium: { title: "Medium", ages: "Ages 5–8" },
+	hard: { title: "Hard", ages: "Ages 9+" },
+};
 
 function load() {
 	try {
@@ -38,18 +49,27 @@ function load() {
 }
 
 function Trail({
-	count,
+	collected,
+	resolved,
 	open,
 }: {
-	count: number;
+	collected: number[];
+	resolved: number[];
 	open: (star: number) => void;
 }) {
 	return (
 		<div className="trail">
 			{stars.map((star) => {
-				const done = star <= count;
-				const ready = star === count + 1;
-				const status = ready ? "Ready" : done ? "Collected" : "Locked";
+				const won = collected.includes(star);
+				const missed = resolved.includes(star) && !won;
+				const ready = star === resolved.length + 1;
+				const status = ready
+					? "Ready"
+					: won
+						? "Collected"
+						: missed
+							? "Missed"
+							: "Locked";
 				return (
 					<button
 						key={star}
@@ -67,13 +87,14 @@ function Trail({
 								<span className="tag">Ready</span>
 							</>
 						)}
-						{done && (
+						{won && (
 							<>
 								<Plant star={star} />
 								<Icon name="check" />
 							</>
 						)}
-						{!ready && !done && <Icon name="lock" />}
+						{missed && <span className="tag">Missed</span>}
+						{!ready && !won && !missed && <Icon name="lock" />}
 					</button>
 				);
 			})}
@@ -86,20 +107,26 @@ function App() {
 		screen: "welcome" as const,
 		save: load(),
 	}));
-	const { save, screen, rewarded, wrong } = state;
+	const { save, screen, rewarded, missed, wrong } = state;
 	const sound = useSound(state);
-	const { adventure, characterId } = save;
-	const count = adventure?.collectedStarIds.length ?? 0;
-	const star = rewarded ?? count + 1;
+	const { adventure } = save;
+	const collected = adventure?.collectedStarIds ?? [];
+	const resolved = adventure?.resolvedStarIds ?? [];
+	const count = collected.length;
+	const done = resolved.length;
+	const star = rewarded ?? missed ?? done + 1;
 	const [unsaved, warn] = useState(false);
 	const [playerName, setPlayerName] = useState(readPlayerName);
+	const [gender, setGender] = useState<Gender | "">(readPlayerGender);
 	const [draftName, setDraftName] = useState("");
-	const picker = useRef<HTMLDialogElement>(null);
+	const [mode, setMode] = useState<Mode>(adventure?.mode ?? "easy");
 	const replay = useRef<HTMLDialogElement>(null);
 	const naming = useRef<HTMLDialogElement>(null);
+	const askingGender = useRef<HTMLDialogElement>(null);
 	const nameInput = useRef<HTMLInputElement>(null);
 	const main = useRef<HTMLElement>(null);
 	const readyName = cleanPlayerName(draftName);
+	const characterId = gender ? characterForGender(gender) : "nila";
 
 	useLayoutEffect(() => {
 		try {
@@ -115,13 +142,21 @@ function App() {
 			nameInput.current?.focus({ preventScroll: true });
 			return;
 		}
+		if (!gender) {
+			askingGender.current?.showModal();
+			return;
+		}
 		document.title = `${possessive(playerName)} Star Collector · Rainbow Garden`;
 		const focusTarget =
-			screen === "challenge" ? (rewarded ? ".prize h2" : ".question h2") : "h1";
+			screen === "challenge"
+				? rewarded || missed
+					? ".prize h2"
+					: ".question h2"
+				: "h1";
 		main.current
 			?.querySelector<HTMLElement>(focusTarget)
 			?.focus({ preventScroll: true });
-	}, [playerName, rewarded, screen]);
+	}, [gender, missed, playerName, rewarded, screen]);
 
 	function keepName(event: FormEvent) {
 		event.preventDefault();
@@ -129,6 +164,13 @@ function App() {
 		writePlayerName(readyName);
 		setPlayerName(readyName);
 		naming.current?.close();
+	}
+
+	function keepGender(choice: Gender) {
+		writePlayerGender(choice);
+		setGender(choice);
+		askingGender.current?.close();
+		send({ type: "select", character: characterForGender(choice) });
 	}
 
 	// Keep browser/phone Back useful without leaving stale adventures in history.
@@ -145,13 +187,17 @@ function App() {
 
 	function start() {
 		replay.current?.close();
-		send({ type: "start", adventure: createAdventure(adventure) });
+		send({ type: "start", adventure: createAdventure(adventure, mode) });
 	}
 	function play() {
 		if (!adventure) start();
-		else if (count === 5) replay.current?.showModal();
+		else if (done === 5) replay.current?.showModal();
 		else send({ type: "resume" });
 	}
+
+	const onTimeout = useCallback(() => {
+		send({ type: "timeout", star });
+	}, [star]);
 
 	const home = (
 		<button
@@ -209,7 +255,7 @@ function App() {
 						{end && (
 							<>
 								<Sparkles />
-								<FlowerBed count={count} />
+								<FlowerBed collected={collected} />
 							</>
 						)}
 						<div className="intro">
@@ -231,33 +277,42 @@ function App() {
 							{end && (
 								<div className="five">
 									{stars.map((s) => (
-										<Art key={s} name="star" alt="Gold star" />
+										<Art
+											key={s}
+											name="star"
+											alt={collected.includes(s) ? "Gold star" : "Missed star"}
+											className={collected.includes(s) ? "" : "missed-star"}
+										/>
 									))}
 								</div>
 							)}
 							<div className="actions">
+								{!end && (
+									<fieldset className="modes">
+										<legend className="sr-only">Game mode</legend>
+										{modes.map((id) => (
+											<button
+												key={id}
+												type="button"
+												aria-pressed={mode === id}
+												aria-label={`${modeLabels[id].title}, ${modeLabels[id].ages}`}
+												onClick={() => setMode(id)}
+											>
+												<b>{modeLabels[id].title}</b>
+												<small>{modeLabels[id].ages}</small>
+											</button>
+										))}
+									</fieldset>
+								)}
 								<button type="button" className="primary" onClick={play}>
 									<Icon name="play" />{" "}
-									{!adventure
-										? "Play"
-										: count === 5
-											? "Play again"
-											: "Continue"}
+									{!adventure ? "Play" : done === 5 ? "Play again" : "Continue"}
 								</button>
-								{!end && (
-									<button
-										type="button"
-										className="secondary"
-										onClick={() => picker.current?.showModal()}
-									>
-										<Icon name="user" /> Choose character
-									</button>
-								)}
 								{end && garden}
 							</div>
 						</div>
 						{end && home}
-						{!end && count === 5 && garden}
+						{!end && done === 5 && garden}
 						{sound}
 					</>
 				) : (
@@ -280,7 +335,8 @@ function App() {
 						{screen === "garden" && (
 							<>
 								<Trail
-									count={count}
+									collected={collected}
+									resolved={resolved}
 									open={(star) => send({ type: "open", star })}
 								/>
 								{garden}
@@ -289,17 +345,20 @@ function App() {
 						{screen === "challenge" && adventure && (
 							<>
 								<Challenge
+									key={star}
 									adventure={adventure}
 									star={star}
 									wrong={wrong}
 									rewarded={rewarded}
+									missed={missed}
 									answer={(option) => send({ type: "answer", star, option })}
+									timeout={onTimeout}
 									advance={() => send({ type: "continue" })}
 								/>
-								{!rewarded && back}
+								{!rewarded && !missed && back}
 							</>
 						)}
-						{screen === "flowers" && <FlowerBed count={count} />}
+						{screen === "flowers" && <FlowerBed collected={collected} />}
 					</>
 				)}
 			</main>
@@ -326,32 +385,23 @@ function App() {
 					</button>
 				</form>
 			</dialog>
-			<dialog ref={picker} aria-labelledby="choose">
-				<div className="dialog-title">
-					<h2 id="choose">Choose character</h2>
-					{sound}
-				</div>
+			<dialog
+				ref={askingGender}
+				className="name-prompt gender-prompt"
+				aria-labelledby="ask-gender"
+				onCancel={(event) => event.preventDefault()}
+			>
+				<h2 id="ask-gender">Are you a girl or a boy?</h2>
 				<div className="options">
-					{characters.map((id) => (
-						<button
-							key={id}
-							type="button"
-							aria-pressed={characterId === id}
-							onClick={() => send({ type: "select", character: id })}
-						>
-							<Art name={`${id}-wave`} />
-							{characterId === id && <Icon name="check" />}
-							{id === "nila" ? "Sunny explorer" : "Safari explorer"}
-						</button>
-					))}
+					<button type="button" onClick={() => keepGender("girl")}>
+						<Art name="nila-wave" alt="" />
+						Girl
+					</button>
+					<button type="button" onClick={() => keepGender("boy")}>
+						<Art name="rio-wave" alt="" />
+						Boy
+					</button>
 				</div>
-				<button
-					className="primary"
-					type="button"
-					onClick={() => picker.current?.close()}
-				>
-					Done
-				</button>
 			</dialog>
 			<dialog ref={replay} aria-labelledby="again" aria-describedby="confirm">
 				<div className="dialog-title">

@@ -1,6 +1,9 @@
 export const categories = ["colour", "shape", "counting", "pattern"] as const;
+export const modes = ["easy", "medium", "hard"] as const;
+export type Mode = (typeof modes)[number];
 export type Question = {
 	id: string;
+	mode: Mode;
 	category: (typeof categories)[number];
 	prompt: string;
 	options: [string, string, string];
@@ -13,6 +16,7 @@ export type Question = {
 export const questions: Question[] = [
 	{
 		id: "C01",
+		mode: "easy",
 		category: "colour",
 		prompt: "Which flower is red?",
 		options: ["Red flower", "Blue flower", "Yellow flower"],
@@ -21,6 +25,7 @@ export const questions: Question[] = [
 	},
 	{
 		id: "C02",
+		mode: "easy",
 		category: "colour",
 		prompt: "Which butterfly is blue?",
 		options: ["Green butterfly", "Blue butterfly", "Pink butterfly"],
@@ -29,6 +34,7 @@ export const questions: Question[] = [
 	},
 	{
 		id: "C03",
+		mode: "easy",
 		category: "colour",
 		prompt: "Which leaf is green?",
 		options: ["Yellow leaf", "Red leaf", "Green leaf"],
@@ -37,6 +43,7 @@ export const questions: Question[] = [
 	},
 	{
 		id: "C04",
+		mode: "easy",
 		category: "colour",
 		prompt: "Which sun is yellow?",
 		options: ["Yellow sun", "Pink sun", "Blue sun"],
@@ -45,6 +52,7 @@ export const questions: Question[] = [
 	},
 	{
 		id: "S01",
+		mode: "easy",
 		category: "shape",
 		prompt: "Which shape is a circle?",
 		options: ["Triangle", "Circle", "Square"],
@@ -53,6 +61,7 @@ export const questions: Question[] = [
 	},
 	{
 		id: "S02",
+		mode: "easy",
 		category: "shape",
 		prompt: "Which shape has three sides?",
 		options: ["Square", "Circle", "Triangle"],
@@ -61,6 +70,7 @@ export const questions: Question[] = [
 	},
 	{
 		id: "S03",
+		mode: "easy",
 		category: "shape",
 		prompt: "Which shape has four equal sides?",
 		options: ["Square", "Triangle", "Circle"],
@@ -69,6 +79,7 @@ export const questions: Question[] = [
 	},
 	{
 		id: "N01",
+		mode: "easy",
 		category: "counting",
 		prompt: "How many apples?",
 		items: ["Apple", "Apple", "Apple"],
@@ -78,6 +89,7 @@ export const questions: Question[] = [
 	},
 	{
 		id: "N02",
+		mode: "easy",
 		category: "counting",
 		prompt: "How many butterflies?",
 		items: [
@@ -93,6 +105,7 @@ export const questions: Question[] = [
 	},
 	{
 		id: "N03",
+		mode: "easy",
 		category: "counting",
 		prompt: "How many flowers?",
 		items: ["Red flower", "Yellow flower"],
@@ -102,6 +115,7 @@ export const questions: Question[] = [
 	},
 	{
 		id: "N04",
+		mode: "easy",
 		category: "counting",
 		prompt: "2 apples + 1 apple = ?",
 		items: ["Apple", "Apple", "+", "Apple"],
@@ -111,6 +125,7 @@ export const questions: Question[] = [
 	},
 	{
 		id: "P01",
+		mode: "easy",
 		category: "pattern",
 		prompt: "What comes next?",
 		items: ["Star", "Moon", "Star", "Moon", "?"],
@@ -120,6 +135,7 @@ export const questions: Question[] = [
 	},
 	{
 		id: "P02",
+		mode: "easy",
 		category: "pattern",
 		prompt: "What comes next?",
 		items: ["Red", "Blue", "Red", "Blue", "?"],
@@ -129,6 +145,7 @@ export const questions: Question[] = [
 	},
 	{
 		id: "P03",
+		mode: "easy",
 		category: "pattern",
 		prompt: "Which word begins with A?",
 		options: ["Ball", "Apple", "Cat"],
@@ -137,12 +154,259 @@ export const questions: Question[] = [
 	},
 	{
 		id: "P04",
+		mode: "easy",
 		category: "pattern",
 		prompt: "Which letter comes after B?",
 		options: ["A", "D", "C"],
 		correct: "C",
 		hint: "Say A, B, then one more letter.",
 	},
+	{
+		id: "C05",
+		mode: "medium",
+		category: "colour",
+		prompt: "Which flower is purple?",
+		options: ["Purple flower", "Pink flower", "Blue flower"],
+		correct: "Purple flower",
+		hint: "It is a mix of red and blue.",
+	},
+	{
+		id: "C06",
+		mode: "medium",
+		category: "colour",
+		prompt: "Which butterfly is pink?",
+		options: ["Pink butterfly", "Green butterfly", "Blue butterfly"],
+		correct: "Pink butterfly",
+		hint: "Look for the rosy colour.",
+	},
+	{
+		id: "C07",
+		mode: "medium",
+		category: "colour",
+		prompt: "Which leaf is yellow?",
+		options: ["Yellow leaf", "Green leaf", "Red leaf"],
+		correct: "Yellow leaf",
+		hint: "Think of a ripe banana.",
+	},
+	{
+		id: "S04",
+		mode: "medium",
+		category: "shape",
+		prompt: "Which shape is a rectangle?",
+		options: ["Rectangle", "Circle", "Triangle"],
+		correct: "Rectangle",
+		hint: "It is longer than it is tall.",
+	},
+	{
+		id: "S05",
+		mode: "medium",
+		category: "shape",
+		prompt: "Which shape is an oval?",
+		options: ["Oval", "Square", "Triangle"],
+		correct: "Oval",
+		hint: "It looks like a stretched circle.",
+	},
+	{
+		id: "S06",
+		mode: "medium",
+		category: "shape",
+		prompt: "Which shape has no corners?",
+		options: ["Circle", "Square", "Rectangle"],
+		correct: "Circle",
+		hint: "You can roll it.",
+	},
+	{
+		id: "N05",
+		mode: "medium",
+		category: "counting",
+		prompt: "How many apples?",
+		items: ["Apple", "Apple", "Apple", "Apple", "Apple", "Apple"],
+		options: ["5", "6", "7"],
+		correct: "6",
+		hint: "Count each apple once.",
+	},
+	{
+		id: "N06",
+		mode: "medium",
+		category: "counting",
+		prompt: "How many flowers?",
+		items: [
+			"Red flower",
+			"Yellow flower",
+			"Blue flower",
+			"Pink flower",
+			"Purple flower",
+			"Red flower",
+			"Yellow flower",
+			"Blue flower",
+		],
+		options: ["7", "8", "9"],
+		correct: "8",
+		hint: "Count from left to right.",
+	},
+	{
+		id: "N07",
+		mode: "medium",
+		category: "counting",
+		prompt: "4 apples + 3 apples = ?",
+		items: ["Apple", "Apple", "Apple", "Apple", "+", "Apple", "Apple", "Apple"],
+		options: ["6", "7", "8"],
+		correct: "7",
+		hint: "Count both groups together.",
+	},
+	{
+		id: "P05",
+		mode: "medium",
+		category: "pattern",
+		prompt: "What comes next?",
+		items: ["Star", "Moon", "Heart", "Star", "Moon", "?"],
+		options: ["Star", "Heart", "Moon"],
+		correct: "Heart",
+		hint: "Three pictures repeat in order.",
+	},
+	{
+		id: "P06",
+		mode: "medium",
+		category: "pattern",
+		prompt: "Which letter comes after E?",
+		options: ["D", "F", "G"],
+		correct: "F",
+		hint: "Say A, B, C, D, E, then one more.",
+	},
+	{
+		id: "P07",
+		mode: "medium",
+		category: "pattern",
+		prompt: "Which word begins with S?",
+		options: ["Sun", "Ball", "Cat"],
+		correct: "Sun",
+		hint: "Say the first sound of each word.",
+	},
+	{
+		id: "C08",
+		mode: "hard",
+		category: "colour",
+		prompt: "Red and yellow make which colour?",
+		options: ["Orange", "Green", "Purple"],
+		correct: "Orange",
+		hint: "Mix the two colours in your mind.",
+	},
+	{
+		id: "C09",
+		mode: "hard",
+		category: "colour",
+		prompt: "Blue and yellow make which colour?",
+		options: ["Green", "Orange", "Pink"],
+		correct: "Green",
+		hint: "Think of grass after rain.",
+	},
+	{
+		id: "C10",
+		mode: "hard",
+		category: "colour",
+		prompt: "Which is a primary colour?",
+		options: ["Blue", "Green", "Orange"],
+		correct: "Blue",
+		hint: "Primary colours are not made by mixing.",
+	},
+	{
+		id: "S07",
+		mode: "hard",
+		category: "shape",
+		prompt: "How many sides does a hexagon have?",
+		options: ["5", "6", "8"],
+		correct: "6",
+		hint: "Hex means six.",
+	},
+	{
+		id: "S08",
+		mode: "hard",
+		category: "shape",
+		prompt: "Which shape is a pentagon?",
+		options: ["Pentagon", "Hexagon", "Oval"],
+		correct: "Pentagon",
+		hint: "Count five straight sides.",
+	},
+	{
+		id: "S09",
+		mode: "hard",
+		category: "shape",
+		prompt: "A square has how many right angles?",
+		options: ["2", "3", "4"],
+		correct: "4",
+		hint: "Each corner of a square is square.",
+	},
+	{
+		id: "N08",
+		mode: "hard",
+		category: "counting",
+		prompt: "12 + 7 = ?",
+		options: ["18", "19", "20"],
+		correct: "19",
+		hint: "Add 10, then add 2 more.",
+	},
+	{
+		id: "N09",
+		mode: "hard",
+		category: "counting",
+		prompt: "15 − 6 = ?",
+		options: ["8", "9", "10"],
+		correct: "9",
+		hint: "Count back six from fifteen.",
+	},
+	{
+		id: "N10",
+		mode: "hard",
+		category: "counting",
+		prompt: "4 × 3 = ?",
+		options: ["7", "12", "16"],
+		correct: "12",
+		hint: "Add 4 three times.",
+	},
+	{
+		id: "N11",
+		mode: "hard",
+		category: "counting",
+		prompt: "Half of 10 = ?",
+		options: ["4", "5", "6"],
+		correct: "5",
+		hint: "Split 10 into two equal groups.",
+	},
+	{
+		id: "P08",
+		mode: "hard",
+		category: "pattern",
+		prompt: "What comes next? 2, 4, 6, 8, ?",
+		options: ["9", "10", "12"],
+		correct: "10",
+		hint: "The numbers go up by two.",
+	},
+	{
+		id: "P09",
+		mode: "hard",
+		category: "pattern",
+		prompt: "What comes next? 3, 6, 9, 12, ?",
+		options: ["13", "15", "18"],
+		correct: "15",
+		hint: "Count on by threes.",
+	},
+	{
+		id: "P10",
+		mode: "hard",
+		category: "pattern",
+		prompt: "Which number is even?",
+		options: ["7", "9", "14"],
+		correct: "14",
+		hint: "Even numbers can be split into two equal groups.",
+	},
 ];
 
 export const bank = new Map(questions.map((q) => [q.id, q]));
+
+export function questionsFor(mode: Mode): Question[] {
+	return questions.filter((q) => q.mode === mode);
+}
+
+export function timedMode(mode: Mode): boolean {
+	return mode !== "easy";
+}

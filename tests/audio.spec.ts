@@ -61,10 +61,16 @@ test.beforeEach(async ({ page }) => {
 
 async function enterName(page: Page, name = "Maya") {
 	const prompt = page.getByRole("dialog", { name: "What is your name?" });
-	if (!(await prompt.isVisible())) return;
-	await page.getByRole("textbox", { name: "Your name" }).fill(name);
-	await page.getByRole("button", { name: "Let's play", exact: true }).click();
-	await expect(prompt).toBeHidden();
+	if (await prompt.isVisible()) {
+		await page.getByRole("textbox", { name: "Your name" }).fill(name);
+		await page.getByRole("button", { name: "Let's play", exact: true }).click();
+		await expect(prompt).toBeHidden();
+	}
+	const ask = page.getByRole("dialog", { name: "Are you a girl or a boy?" });
+	if (await ask.isVisible()) {
+		await page.getByRole("button", { name: "Girl", exact: true }).click();
+		await expect(ask).toBeHidden();
+	}
 }
 
 function state(page: Page) {
@@ -93,9 +99,7 @@ test("each activation sounds once; cues follow the game transitions", async ({
 	};
 	await enterName(page);
 	await page.evaluate(() => window.meter.notes.splice(0));
-	await press("Choose character");
-	await press("Safari explorer");
-	await press("Done");
+	await press("Easy, Ages 3–5");
 	const opening = [60, 64, 67, 74, 67];
 	await press("Play", opening);
 	await expect

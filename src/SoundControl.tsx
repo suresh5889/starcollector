@@ -65,8 +65,11 @@ export function useSound(state: State) {
 		const audio = player.current;
 		if (!audio || muted || document.hidden || from === state) return;
 		if (state.rewarded) audio.play("star");
-		else if (state.wrong) audio.play("tryAgain");
-		else if (state.screen === "complete" && from.rewarded === 5)
+		else if (state.wrong || state.missed) audio.play("tryAgain");
+		else if (
+			state.screen === "complete" &&
+			(from.rewarded === 5 || Boolean(from.missed))
+		)
 			audio.play("finish");
 		else if (
 			state.screen === "garden" &&

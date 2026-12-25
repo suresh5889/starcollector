@@ -10,12 +10,22 @@ const saved = (page: Page): Promise<Adventure> =>
 		storageKey,
 	);
 
-async function enterName(page: Page, name = "Maya") {
+async function enterName(
+	page: Page,
+	name = "Maya",
+	gender: "Girl" | "Boy" = "Girl",
+) {
 	const prompt = page.getByRole("dialog", { name: "What is your name?" });
-	if (!(await prompt.isVisible())) return;
-	await page.getByRole("textbox", { name: "Your name" }).fill(name);
-	await button(page, "Let's play").click();
-	await expect(prompt).toBeHidden();
+	if (await prompt.isVisible()) {
+		await page.getByRole("textbox", { name: "Your name" }).fill(name);
+		await button(page, "Let's play").click();
+		await expect(prompt).toBeHidden();
+	}
+	const ask = page.getByRole("dialog", { name: "Are you a girl or a boy?" });
+	if (await ask.isVisible()) {
+		await button(page, gender).click();
+		await expect(ask).toBeHidden();
+	}
 }
 
 async function checkLayout(page: Page) {
@@ -83,17 +93,15 @@ for (const [width, height] of [
 			await expect(page.getByRole("heading", { level: 1 })).toContainText(
 				"Maya's",
 			);
-			await tap("Choose character");
-			await checkLayout(page);
-			await tap("Safari explorer");
-			await tap("Done");
+			await expect(page.getByAltText("Maya in sunny yellow")).toBeVisible();
 			await page.reload();
 			await expect(
 				page.getByRole("dialog", { name: "What is your name?" }),
 			).toHaveCount(0);
 			await expect(
-				page.getByAltText("Maya in purple with a hat"),
-			).toBeVisible();
+				page.getByRole("dialog", { name: "Are you a girl or a boy?" }),
+			).toHaveCount(0);
+			await expect(page.getByAltText("Maya in sunny yellow")).toBeVisible();
 			await tap("Play");
 			await tap("My garden");
 			await expect(page.locator(".bed .bloom")).toHaveCount(0);
@@ -179,9 +187,7 @@ for (const [width, height] of [
 			expect(next.assignments.map((a) => a.questionId)).not.toEqual(
 				original.assignments.map((a) => a.questionId),
 			);
-			await expect(
-				page.getByAltText("Maya in purple with a hat"),
-			).toBeVisible();
+			await expect(page.getByAltText("Maya in sunny yellow")).toBeVisible();
 			expect(errors).toEqual([]);
 		});
 	});
@@ -260,17 +266,63 @@ test("asks for a name once per session and never defaults to Nila", async ({
 	await expect(page.getByRole("textbox", { name: "Your name" })).toHaveValue(
 		"",
 	);
-	await enterName(page, "Ravi");
+	await enterName(page, "Ravi", "Boy");
 	await expect(page.getByRole("heading", { level: 1 })).toContainText("Ravi's");
+	await expect(page.getByAltText("Ravi in blue overalls")).toBeVisible();
 	await page.reload();
 	await expect(
 		page.getByRole("dialog", { name: "What is your name?" }),
 	).toHaveCount(0);
+	await expect(
+		page.getByRole("dialog", { name: "Are you a girl or a boy?" }),
+	).toHaveCount(0);
 	await expect(page.getByRole("heading", { level: 1 })).toContainText("Ravi's");
+	await expect(page.getByAltText("Ravi in blue overalls")).toBeVisible();
+	const stored = await page.evaluate(() => ({
+		name: sessionStorage.getItem("star-collector:player-name"),
+		gender: sessionStorage.getItem("star-collector:player-gender"),
+		localName: localStorage.getItem("star-collector:player-name"),
+		localGender: localStorage.getItem("star-collector:player-gender"),
+	}));
+	expect(stored).toEqual({
+		name: "Ravi",
+		gender: "boy",
+		localName: null,
+		localGender: null,
+	});
 	const next = await context.newPage();
 	await next.goto("/");
 	await expect(
 		next.getByRole("dialog", { name: "What is your name?" }),
 	).toBeVisible();
 	await next.close();
+});
+
+test("medium uses a five-second timer and one attempt", async ({ page }) => {
+	await page.goto("/");
+	await enterName(page, "Maya", "Girl");
+	await button(page, "Medium, Ages 5–8").click();
+	await button(page, "Play").click();
+	await button(page, "Star 1: Ready").click();
+	await expect(page.getByRole("timer")).toBeVisible();
+	const adventure = await saved(page);
+	const q = bank.get(adventure.assignments[0].questionId);
+	if (!q) throw new Error("missing question");
+	expect(q.mode).toBe("medium");
+	const wrong = adventure.assignments[0].optionOrder.find(
+		(o) => o !== q.correct,
+	) as string;
+	await button(page, wrong).click();
+	await expect(page.locator(".prize h2")).toHaveText("Nice try!");
+	expect((await saved(page)).collectedStarIds).toEqual([]);
+	expect((await saved(page)).resolvedStarIds).toEqual([1]);
+	await button(page, "Continue").click();
+	await expect(page.locator(".node:enabled")).toHaveCount(1);
+	await button(page, "Star 2: Ready").click();
+	await expect(page.getByRole("timer")).toHaveText(/^[1-5]s$/);
+	await expect(page.locator(".prize h2")).toHaveText("Time is up!", {
+		timeout: 7000,
+	});
+	expect((await saved(page)).collectedStarIds).toEqual([]);
+	expect((await saved(page)).resolvedStarIds).toEqual([1, 2]);
 });

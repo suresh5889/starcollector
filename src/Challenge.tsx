@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Adventure } from "./game";
 import { Art, Icon, Picture, Plant, Sparkles } from "./Pictures";
-import { bank, type Question } from "./questions";
+import { bank, type Question, timedMode } from "./questions";
+
+const limitMs = 5000;
 
 function Stimulus({ q }: { q: Question }) {
 	const [marked, setMarked] = useState<number[]>([]);
@@ -43,7 +45,9 @@ type Props = {
 	star: number;
 	wrong?: string;
 	rewarded?: number;
+	missed?: number;
 	answer: (value: string) => void;
+	timeout: () => void;
 	advance: () => void;
 };
 export function Challenge({
@@ -51,14 +55,61 @@ export function Challenge({
 	star,
 	wrong,
 	rewarded,
+	missed,
 	answer,
+	timeout,
 	advance,
 }: Props) {
 	const assignment = adventure.assignments[star - 1];
 	const q = bank.get(assignment.questionId);
+	const timed = timedMode(adventure.mode);
+	const closed = Boolean(rewarded || missed);
+	const [left, setLeft] = useState(5);
+
+	const timeoutRef = useRef(timeout);
+	timeoutRef.current = timeout;
+
+	useEffect(() => {
+		setLeft(5);
+		if (!timed || closed) return;
+		const started = Date.now();
+		const tick = window.setInterval(() => {
+			const remain = Math.max(0, limitMs - (Date.now() - started));
+			setLeft(Math.ceil(remain / 1000));
+			if (remain <= 0) {
+				window.clearInterval(tick);
+				timeoutRef.current();
+			}
+		}, 100);
+		return () => window.clearInterval(tick);
+	}, [closed, timed]);
+
 	if (!q) return null;
-	const words = q.id === "P03";
-	const text = words || q.id === "P04" || q.category === "counting";
+	const pictured = new Set([
+		"Red flower",
+		"Blue flower",
+		"Yellow flower",
+		"Pink flower",
+		"Purple flower",
+		"Green butterfly",
+		"Blue butterfly",
+		"Pink butterfly",
+		"Yellow leaf",
+		"Red leaf",
+		"Green leaf",
+		"Yellow sun",
+		"Pink sun",
+		"Blue sun",
+		"Triangle",
+		"Circle",
+		"Square",
+		"Rectangle",
+		"Oval",
+		"Pentagon",
+		"Hexagon",
+	]);
+	const text = q.options.every((option) => !pictured.has(option));
+	const words = text && q.options.some((option) => /[A-Za-z]/.test(option));
 	return (
 		<div className="puzzle">
 			{rewarded ? (
@@ -73,8 +124,28 @@ export function Challenge({
 						Continue <Icon name="next" />
 					</button>
 				</div>
+			) : missed ? (
+				<div className="prize miss">
+					<h2 tabIndex={-1}>
+						{wrong === "timeout" ? "Time is up!" : "Nice try!"}
+					</h2>
+					<p>This star stays hidden. On to the next one.</p>
+					<button type="button" className="primary" onClick={advance}>
+						Continue <Icon name="next" />
+					</button>
+				</div>
 			) : (
 				<>
+					{timed && (
+						<div
+							className={`timer ${left <= 2 ? "soon" : ""}`}
+							role="timer"
+							aria-live="polite"
+							aria-label={`${left} seconds left`}
+						>
+							{left}s
+						</div>
+					)}
 					<div className="cream question">
 						<h2 tabIndex={-1}>{q.prompt}</h2>
 						<Stimulus q={q} />
@@ -86,6 +157,7 @@ export function Challenge({
 								type="button"
 								className={`answer ${wrong === option ? "retry" : ""}`}
 								aria-label={option}
+								disabled={closed}
 								onClick={() => answer(option)}
 							>
 								{text ? option : <Picture label={option} />}
@@ -93,7 +165,7 @@ export function Challenge({
 						))}
 					</div>
 					<div role="status" aria-live="polite" className="feedback">
-						{wrong && (
+						{wrong && adventure.mode === "easy" && (
 							<div className="hint">
 								<Art name="heart" />{" "}
 								<span>
