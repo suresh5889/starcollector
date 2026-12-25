@@ -4,7 +4,7 @@ export const storageKey = "nila-star-collector:v1";
 export const characters = ["nila", "violet", "rio"] as const;
 export type Character = (typeof characters)[number];
 export const stars = [1, 2, 3, 4, 5] as const;
-export const questionLimitMs = 5000;
+export const questionLimitMs = 10000;
 type Assignment = { starId: number; questionId: string; optionOrder: string[] };
 export type Adventure = {
 	mode: Mode;

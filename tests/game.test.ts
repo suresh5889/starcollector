@@ -141,6 +141,10 @@ test("completion time starts when the first question opens", () => {
 	);
 });
 
+test("timed questions last ten seconds", () => {
+	expect(questionLimitMs).toBe(10000);
+});
+
 test("leaving a timed question keeps the remaining time", () => {
 	let state = launch("medium");
 	state = reduce(state, { type: "open", star: 1 });

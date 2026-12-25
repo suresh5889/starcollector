@@ -490,7 +490,7 @@ test("deletes a profile after confirmation and keeps the other profile", async (
 	).toBe(0);
 });
 
-test("medium uses a five-second timer and one attempt", async ({ page }) => {
+test("medium uses a ten-second timer and one attempt", async ({ page }) => {
 	await page.goto("/");
 	await enterName(page, "Maya", "Girl");
 	await button(page, "Medium, Ages 5–8").click();
@@ -512,9 +512,9 @@ test("medium uses a five-second timer and one attempt", async ({ page }) => {
 	await button(page, "Continue").click();
 	await expect(page.locator(".node:enabled")).toHaveCount(1);
 	await button(page, "Star 2: Ready").click();
-	await expect(page.getByRole("timer")).toHaveText(/^[1-5]s$/);
+	await expect(page.getByRole("timer")).toHaveText(/^(10|[1-9])s$/);
 	await expect(page.locator(".prize h2")).toHaveText("Time is up!", {
-		timeout: 7000,
+		timeout: 12000,
 	});
 	expect((await saved(page)).collectedStarIds).toEqual([]);
 	expect((await saved(page)).resolvedStarIds).toEqual([1, 2]);
@@ -529,19 +529,19 @@ test("reopening a timed question continues the remaining time", async ({
 	await button(page, "Play").click();
 	await confirmFirstPlay(page);
 	await button(page, "Star 1: Ready").click();
-	await expect(page.getByRole("timer")).toHaveText("5s");
+	await expect(page.getByRole("timer")).toHaveText("10s");
 	await page.waitForTimeout(1600);
 	const beforeLeave = await page.getByRole("timer").innerText();
-	expect(beforeLeave).toMatch(/^[1-4]s$/);
+	expect(beforeLeave).toMatch(/^[1-9]s$/);
 	await button(page, "Home").click();
 	await page.waitForTimeout(1200);
 	await button(page, "Continue").click();
 	const afterReturn = await page.getByRole("timer").innerText();
-	expect(afterReturn).toMatch(/^[1-4]s$/);
+	expect(afterReturn).toMatch(/^[1-9]s$/);
 	expect(Number.parseInt(afterReturn, 10)).toBeLessThanOrEqual(
 		Number.parseInt(beforeLeave, 10),
 	);
-	expect((await saved(page)).timerLeftMs).toBeLessThan(5000);
+	expect((await saved(page)).timerLeftMs).toBeLessThan(10000);
 });
 
 test("changing difficulty on Home applies to the resumed adventure", async ({
@@ -648,7 +648,65 @@ test("first play asks to start, and finishing Easy offers Medium", async ({
 	).toBeVisible();
 	await button(page, "Star 1: Ready").click();
 	await expect(page.getByRole("timer")).toBeVisible();
+	await expect(page.getByRole("timer")).toHaveText(/^(10|[1-9])s$/);
+	await expect(button(page, "Read aloud")).toHaveCount(0);
 	expect(bank.get((await saved(page)).assignments[0].questionId)?.mode).toBe(
 		"medium",
 	);
+});
+
+test("easy read-aloud is optional, off by default, and speaks the question", async ({
+	page,
+}) => {
+	await page.addInitScript(() => {
+		const spoken: string[] = [];
+		(window as Window & { __spoken?: string[] }).__spoken = spoken;
+		const speak = window.speechSynthesis.speak.bind(window.speechSynthesis);
+		window.speechSynthesis.speak = (utterance) => {
+			spoken.push(utterance.text);
+			speak(utterance);
+		};
+	});
+	await page.goto("/");
+	await enterName(page, "Maya", "Girl");
+	await button(page, "Play").click();
+	await confirmFirstPlay(page);
+	await button(page, "Star 1: Ready").click();
+	const prompt = await page.locator(".question h2").innerText();
+	const toggle = button(page, "Read aloud");
+	await expect(toggle).toBeVisible();
+	await expect(toggle).toHaveAttribute("aria-pressed", "false");
+	expect(
+		await page.evaluate(
+			() => (window as Window & { __spoken?: string[] }).__spoken ?? [],
+		),
+	).toEqual([]);
+	await toggle.click();
+	await expect(toggle).toHaveAttribute("aria-pressed", "true");
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => (window as Window & { __spoken?: string[] }).__spoken ?? [],
+			),
+		)
+		.toContain(prompt);
+	await toggle.click();
+	await expect(toggle).toHaveAttribute("aria-pressed", "false");
+	await button(page, "Home").click();
+	await button(page, "Continue").click();
+	await expect(button(page, "Read aloud")).toHaveAttribute(
+		"aria-pressed",
+		"false",
+	);
+});
+
+test("hard uses a ten-second timer without read-aloud", async ({ page }) => {
+	await page.goto("/");
+	await enterName(page, "Maya", "Girl");
+	await button(page, "Hard, Ages 9+").click();
+	await button(page, "Play").click();
+	await confirmFirstPlay(page);
+	await button(page, "Star 1: Ready").click();
+	await expect(page.getByRole("timer")).toHaveText("10s");
+	await expect(button(page, "Read aloud")).toHaveCount(0);
 });

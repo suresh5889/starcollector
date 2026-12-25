@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { type Adventure, remainingQuestionMs } from "./game";
 import { Art, Icon, Picture, Plant, Sparkles } from "./Pictures";
 import { bank, type Question, timedMode } from "./questions";
+import {
+	readReadAloud,
+	speakQuestion,
+	stopSpeaking,
+	writeReadAloud,
+} from "./speech";
 
 function Stimulus({ q }: { q: Question }) {
 	const [marked, setMarked] = useState<number[]>([]);
@@ -61,7 +67,9 @@ export function Challenge({
 	const assignment = adventure.assignments[star - 1];
 	const q = bank.get(assignment.questionId);
 	const timed = timedMode(adventure.mode);
+	const easy = adventure.mode === "easy";
 	const closed = Boolean(rewarded || missed);
+	const [readAloud, setReadAloud] = useState(readReadAloud);
 	const [left, setLeft] = useState(() =>
 		Math.max(0, Math.ceil(remainingQuestionMs(adventure) / 1000)),
 	);
@@ -86,6 +94,15 @@ export function Challenge({
 		}, 100);
 		return () => window.clearInterval(id);
 	}, [adventure, closed, timed]);
+
+	useEffect(() => {
+		if (!easy || closed || !readAloud || !q) {
+			stopSpeaking();
+			return;
+		}
+		speakQuestion(q.prompt);
+		return () => stopSpeaking();
+	}, [closed, easy, q, readAloud]);
 
 	if (!q) return null;
 	const pictured = new Set([
@@ -148,6 +165,26 @@ export function Challenge({
 						>
 							{left}s
 						</div>
+					)}
+					{easy && (
+						<button
+							type="button"
+							className="read-aloud"
+							aria-pressed={readAloud}
+							aria-label="Read aloud"
+							title={
+								readAloud
+									? "Turn read-aloud off"
+									: "Turn read-aloud on to hear the question"
+							}
+							onClick={() => {
+								const next = !readAloud;
+								setReadAloud(next);
+								writeReadAloud(next);
+							}}
+						>
+							Read aloud
+						</button>
 					)}
 					<div className="cream question">
 						<h2 tabIndex={-1}>{q.prompt}</h2>

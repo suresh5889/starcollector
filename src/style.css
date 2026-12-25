@@ -272,6 +272,15 @@ button:active:enabled {
 	background: #ffd0c8;
 	border-color: #fff2f3;
 }
+.read-aloud {
+	min-height: 48px;
+	padding: 0.2em 0.9em;
+	font-size: clamp(16px, 2.8vmin, 22px);
+}
+.read-aloud[aria-pressed="true"] {
+	border-color: var(--green);
+	background: #dff9bd;
+}
 .missed-star {
 	opacity: 0.28;
 	filter: grayscale(1);
