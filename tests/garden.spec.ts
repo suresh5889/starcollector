@@ -183,6 +183,36 @@ test("two profiles keep separate gardens across a switch", async ({ page }) => {
 	);
 });
 
+for (const [width, height] of [
+	[320, 568],
+	[390, 844],
+] as const) {
+	test(`garden controls stay reachable at ${width}x${height}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		await page.goto("/");
+		await enterName(page, "Ravi", "Boy");
+		await button(page, "My garden").click();
+		await expect(
+			page.getByRole("heading", { name: "My Garden" }),
+		).toBeVisible();
+		const play = button(page, "Play & earn seeds");
+		await play.scrollIntoViewIfNeeded();
+		const box = await play.boundingBox();
+		expect(box).toBeTruthy();
+		expect(box?.height ?? 0).toBeGreaterThanOrEqual(48);
+		expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
+		expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height);
+		await expect(button(page, "Decorate")).toBeVisible();
+		await expect(button(page, "Rose seeds, 0 available")).toBeVisible();
+		await play.click();
+		await expect(
+			page.getByRole("dialog", { name: "Ready to play?" }),
+		).toBeVisible();
+	});
+}
+
 test("legacy garden stars migrate into blooms without granting seeds", async ({
 	page,
 }) => {

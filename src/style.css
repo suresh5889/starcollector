@@ -1636,9 +1636,11 @@ aside {
 
 /* Interactive My Garden */
 .scene.flowers {
-	overflow: auto;
+	container-type: normal;
+	overflow: visible;
 	height: auto;
-	min-height: min(100dvh, 1300px);
+	max-height: none;
+	min-height: 100dvh;
 	background-image: url("./art/clearing.webp");
 	background-size: cover;
 }
@@ -1647,7 +1649,7 @@ aside {
 	flex-direction: column;
 	gap: 10px;
 	min-height: 100%;
-	padding: 10px 12px 16px;
+	padding: 10px 12px max(28px, env(safe-area-inset-bottom));
 }
 .scene.flowers header.garden-head {
 	position: relative;
@@ -2038,10 +2040,14 @@ aside {
 	.garden-tray {
 		grid-template-columns: 1fr;
 		justify-items: center;
+		margin-bottom: 8px;
 	}
 	.garden-actions {
 		width: 100%;
 		min-width: 0;
+	}
+	.garden-actions .primary {
+		width: 100%;
 	}
 	.garden-badges {
 		justify-content: center;
