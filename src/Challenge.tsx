@@ -4,7 +4,7 @@ import { Art, Icon, Picture, Plant, Sparkles } from "./Pictures";
 import { bank, type Question, timedMode } from "./questions";
 import {
 	readReadAloud,
-	speakQuestion,
+	speakLines,
 	stopSpeaking,
 	writeReadAloud,
 } from "./speech";
@@ -100,9 +100,9 @@ export function Challenge({
 			stopSpeaking();
 			return;
 		}
-		speakQuestion(q.prompt);
+		speakLines([q.prompt, ...assignment.optionOrder]);
 		return () => stopSpeaking();
-	}, [closed, easy, q, readAloud]);
+	}, [assignment.optionOrder, closed, easy, q, readAloud]);
 
 	if (!q) return null;
 	const pictured = new Set([
@@ -149,6 +149,7 @@ export function Challenge({
 					<h2 tabIndex={-1}>
 						{wrong === "timeout" ? "Time is up!" : "Nice try!"}
 					</h2>
+					<p>The correct answer is {q.correct}.</p>
 					<p>This star stays hidden. On to the next one.</p>
 					<button type="button" className="primary" onClick={advance}>
 						Continue <Icon name="next" />
@@ -175,7 +176,7 @@ export function Challenge({
 							title={
 								readAloud
 									? "Turn read-aloud off"
-									: "Turn read-aloud on to hear the question"
+									: "Turn read-aloud on to hear the question and choices"
 							}
 							onClick={() => {
 								const next = !readAloud;
@@ -209,7 +210,7 @@ export function Challenge({
 							<div className="hint">
 								<Art name="heart" />{" "}
 								<span>
-									<b>Good try!</b> {q.hint}
+									<b>Good try!</b> The correct answer is {q.correct}. {q.hint}
 								</span>
 							</div>
 						)}

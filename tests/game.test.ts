@@ -172,7 +172,7 @@ test("leaving a timed question keeps the remaining time", () => {
 	);
 });
 
-test("changing difficulty retunes an unfinished adventure", () => {
+test("changing difficulty starts a fresh round", () => {
 	let state = launch("easy");
 	state = reduce(state, { type: "open", star: 1 });
 	state = reduce(state, {
@@ -186,9 +186,10 @@ test("changing difficulty retunes an unfinished adventure", () => {
 	if (!current) throw new Error("No adventure");
 	const next = retuneAdventure(current, "hard");
 	expect(next.mode).toBe("hard");
-	expect(next.collectedStarIds).toEqual([1]);
-	expect(next.resolvedStarIds).toEqual([1]);
-	expect(next.startedAt).toBe(current.startedAt);
+	expect(next.collectedStarIds).toEqual([]);
+	expect(next.resolvedStarIds).toEqual([]);
+	expect(next.activeStarId).toBeNull();
+	expect(next.startedAt).toBeUndefined();
 	expect(
 		next.assignments.every((a) => bank.get(a.questionId)?.mode === "hard"),
 	).toBe(true);

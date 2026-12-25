@@ -392,7 +392,10 @@ test("creates two profiles, switches progress, and shows top 5 results", async (
 	await expect(board.getByText("Maya")).toBeVisible();
 	await expect(board.getByText("1", { exact: true })).toBeVisible();
 	await expect(board.getByText(/5 stars/)).toBeVisible();
-	await expect(board.getByText(/Easy/)).toBeVisible();
+	await expect(
+		board.getByRole("button", { name: "Easy Top 5" }),
+	).toHaveAttribute("aria-pressed", "true");
+	await expect(board.locator(".score-mode")).toHaveText("Easy");
 	await expect(board.locator(".score-time")).toBeVisible();
 	await button(page, "Close").click();
 	await page.reload();
@@ -507,15 +510,22 @@ test("medium uses a ten-second timer and one attempt", async ({ page }) => {
 	) as string;
 	await button(page, wrong).click();
 	await expect(page.locator(".prize h2")).toHaveText("Nice try!");
+	await expect(page.locator(".prize.miss")).toContainText(
+		`The correct answer is ${q.correct}.`,
+	);
 	expect((await saved(page)).collectedStarIds).toEqual([]);
 	expect((await saved(page)).resolvedStarIds).toEqual([1]);
 	await button(page, "Continue").click();
 	await expect(page.locator(".node:enabled")).toHaveCount(1);
 	await button(page, "Star 2: Ready").click();
+	const second = bank.get((await saved(page)).assignments[1].questionId);
 	await expect(page.getByRole("timer")).toHaveText(/^(10|[1-9])s$/);
 	await expect(page.locator(".prize h2")).toHaveText("Time is up!", {
 		timeout: 12000,
 	});
+	await expect(page.locator(".prize.miss")).toContainText(
+		`The correct answer is ${second?.correct}.`,
+	);
 	expect((await saved(page)).collectedStarIds).toEqual([]);
 	expect((await saved(page)).resolvedStarIds).toEqual([1, 2]);
 });
@@ -563,13 +573,15 @@ test("changing difficulty on Home applies to the resumed adventure", async ({
 	await button(page, "Continue").click();
 	const resumed = await saved(page);
 	expect(resumed.mode).toBe("hard");
-	expect(resumed.collectedStarIds).toEqual([1]);
+	expect(resumed.collectedStarIds).toEqual([]);
+	expect(resumed.resolvedStarIds).toEqual([]);
 	await expect(
-		page.getByRole("button", { name: "Star 2: Ready" }),
+		page.getByRole("button", { name: "Star 1: Ready" }),
 	).toBeVisible();
-	await button(page, "Star 2: Ready").click();
+	await expect(page.locator(".badge")).toContainText("0 / 5 stars");
+	await button(page, "Star 1: Ready").click();
 	await expect(page.getByRole("timer")).toBeVisible();
-	const question = bank.get((await saved(page)).assignments[1].questionId);
+	const question = bank.get((await saved(page)).assignments[0].questionId);
 	expect(question?.mode).toBe("hard");
 });
 
@@ -690,6 +702,14 @@ test("easy read-aloud is optional, off by default, and speaks the question", asy
 			),
 		)
 		.toContain(prompt);
+	const choices = (await saved(page)).assignments[0].optionOrder;
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => (window as Window & { __spoken?: string[] }).__spoken ?? [],
+			),
+		)
+		.toEqual(expect.arrayContaining([prompt, ...choices]));
 	await toggle.click();
 	await expect(toggle).toHaveAttribute("aria-pressed", "false");
 	await button(page, "Home").click();
@@ -709,4 +729,70 @@ test("hard uses a ten-second timer without read-aloud", async ({ page }) => {
 	await button(page, "Star 1: Ready").click();
 	await expect(page.getByRole("timer")).toHaveText("10s");
 	await expect(button(page, "Read aloud")).toHaveCount(0);
+});
+
+test("easy explains the correct answer and still allows a retry", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await enterName(page, "Maya", "Girl");
+	await button(page, "Play").click();
+	await confirmFirstPlay(page);
+	await button(page, "Star 1: Ready").click();
+	const adventure = await saved(page);
+	const q = bank.get(adventure.assignments[0].questionId);
+	if (!q) throw new Error("missing question");
+	const wrong = adventure.assignments[0].optionOrder.find(
+		(option) => option !== q.correct,
+	) as string;
+	await button(page, wrong).click();
+	await expect(page.locator(".feedback")).toContainText(
+		`The correct answer is ${q.correct}.`,
+	);
+	await expect(page.locator(".feedback")).toContainText(q.hint);
+	expect((await saved(page)).resolvedStarIds).toEqual([]);
+	await button(page, q.correct).click();
+	await expect(page.locator(".prize h2")).toHaveText("Wonderful!");
+});
+
+test("top 5 keeps a separate board for each difficulty", async ({ page }) => {
+	await page.goto("/");
+	await enterName(page, "Maya", "Girl");
+	await page.evaluate(() => {
+		localStorage.setItem(
+			"star-collector:results",
+			JSON.stringify([
+				{
+					id: "easy-1",
+					profileId: "p",
+					name: "Maya",
+					score: 5,
+					timeMs: 20000,
+					mode: "easy",
+					finishedAt: 1,
+				},
+				{
+					id: "hard-1",
+					profileId: "p",
+					name: "Maya",
+					score: 3,
+					timeMs: 15000,
+					mode: "hard",
+					finishedAt: 2,
+				},
+			]),
+		);
+	});
+	await page.reload();
+	await enterName(page);
+	await button(page, "Top 5").click();
+	const board = page.getByRole("dialog", { name: "Top 5" });
+	await expect(board.getByRole("button", { name: "Easy Top 5" })).toBeVisible();
+	await expect(board.getByText(/5 stars/)).toBeVisible();
+	await expect(board.getByText(/3 stars/)).toHaveCount(0);
+	await board.getByRole("button", { name: "Hard Top 5" }).click();
+	await expect(board.getByText(/3 stars/)).toBeVisible();
+	await expect(board.getByText(/5 stars/)).toHaveCount(0);
+	await board.getByRole("button", { name: "Medium Top 5" }).click();
+	await expect(board).toContainText("Finish a Medium game to record a score.");
 });

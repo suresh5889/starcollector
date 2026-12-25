@@ -1,5 +1,7 @@
 export const readAloudKey = "nila-star-collector:read-aloud";
 
+let speakGeneration = 0;
+
 export function readReadAloud(): boolean {
 	try {
 		return localStorage.getItem(readAloudKey) === "true";
@@ -17,6 +19,7 @@ export function writeReadAloud(on: boolean) {
 }
 
 export function stopSpeaking() {
+	speakGeneration += 1;
 	try {
 		window.speechSynthesis?.cancel();
 	} catch {
@@ -24,23 +27,32 @@ export function stopSpeaking() {
 	}
 }
 
-export function speakQuestion(text: string) {
+export function speakLines(lines: string[]) {
 	try {
 		const synth = window.speechSynthesis;
-		if (!synth || !text) return;
-		synth.cancel();
-		const utterance = new SpeechSynthesisUtterance(text);
-		utterance.lang = "en-US";
-		utterance.rate = 0.92;
+		const spoken = lines.map((line) => line.trim()).filter(Boolean);
+		if (!synth || spoken.length === 0) return;
+		stopSpeaking();
+		const generation = speakGeneration;
 		// Some browsers drop a speak() that follows cancel() in the same turn.
 		window.setTimeout(() => {
-			try {
-				synth.speak(utterance);
-			} catch {
-				// Speech may be unavailable in restricted file viewers.
+			if (generation !== speakGeneration) return;
+			for (const line of spoken) {
+				const utterance = new SpeechSynthesisUtterance(line);
+				utterance.lang = "en-US";
+				utterance.rate = 0.92;
+				try {
+					synth.speak(utterance);
+				} catch {
+					// Speech may be unavailable in restricted file viewers.
+				}
 			}
 		}, 40);
 	} catch {
 		// Speech may be unavailable in restricted file viewers.
 	}
+}
+
+export function speakQuestion(text: string) {
+	speakLines([text]);
 }

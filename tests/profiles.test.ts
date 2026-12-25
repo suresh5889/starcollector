@@ -103,6 +103,18 @@ test("finished games rank by stars, then faster time, and keep a top 5", () => {
 		"Asha",
 		"Ravi",
 	]);
+	expect(topResults(results, 5, "easy").map((result) => result.id)).toEqual([
+		"a",
+		"d",
+		"e",
+		"f",
+	]);
+	expect(topResults(results, 5, "hard").map((result) => result.id)).toEqual([
+		"b",
+	]);
+	expect(topResults(results, 5, "medium").map((result) => result.id)).toEqual([
+		"c",
+	]);
 	expect(formatTime(18000)).toBe("0:18");
 	expect(formatTime(75000)).toBe("1:15");
 	expect(betterResult(5, 18000, 5, 40000)).toBe(true);

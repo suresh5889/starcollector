@@ -184,18 +184,7 @@ export function retuneAdventure(
 	shownIds: readonly string[] = [],
 ): Adventure {
 	if (current.mode === mode) return current;
-	const drawn = createAdventure(current, mode, shownIds);
-	return {
-		...drawn,
-		collectedStarIds: [...current.collectedStarIds],
-		resolvedStarIds: [...current.resolvedStarIds],
-		activeStarId: current.activeStarId,
-		startedAt: current.startedAt,
-		finishedAt: current.finishedAt,
-		timerLeftMs:
-			current.activeStarId && mode !== "easy" ? questionLimitMs : undefined,
-		questionOpenedAt: undefined,
-	};
+	return createAdventure(current, mode, shownIds);
 }
 
 function readAdventure(

@@ -37,6 +37,7 @@ import {
 	readProfileStore,
 	readResults,
 	recordFinishedGame,
+	topCount,
 	topResults,
 	writeCurrentProfileId,
 	writeProfileStore,
@@ -173,7 +174,8 @@ function App() {
 	const characterId = gender ? characterForGender(gender) : "nila";
 	const askingName = creating && !pendingName;
 	const askingForGender = creating && Boolean(pendingName);
-	const ranked = topResults(results);
+	const [boardMode, setBoardMode] = useState<Mode>(adventure?.mode ?? "easy");
+	const ranked = topResults(results, topCount, boardMode);
 	const recorded = useRef("");
 	const storeRef = useRef(store);
 	storeRef.current = store;
@@ -536,7 +538,10 @@ function App() {
 			<button
 				type="button"
 				className="secondary"
-				onClick={() => scoresDialog.current?.showModal()}
+				onClick={() => {
+					setBoardMode(adventure?.mode ?? mode);
+					scoresDialog.current?.showModal();
+				}}
 			>
 				Top 5
 			</button>
@@ -841,8 +846,22 @@ function App() {
 					<h2 id="top-five">Top 5</h2>
 					<Art name="star" alt="" />
 				</div>
+				<fieldset className="modes board-modes">
+					<legend className="sr-only">Leaderboard difficulty</legend>
+					{modes.map((id) => (
+						<button
+							key={id}
+							type="button"
+							aria-pressed={boardMode === id}
+							aria-label={`${modeLabels[id].title} Top 5`}
+							onClick={() => setBoardMode(id)}
+						>
+							<b>{modeLabels[id].title}</b>
+						</button>
+					))}
+				</fieldset>
 				{ranked.length === 0 ? (
-					<p>Finish a game to record a score.</p>
+					<p>Finish a {modeLabels[boardMode].title} game to record a score.</p>
 				) : (
 					<ol className="scoreboard">
 						{ranked.map((result, index) => (

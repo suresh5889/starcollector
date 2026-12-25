@@ -185,8 +185,15 @@ export function rankResults(results: Result[]): Result[] {
 	);
 }
 
-export function topResults(results: Result[], count = topCount): Result[] {
-	return rankResults(results).slice(0, count);
+export function topResults(
+	results: Result[],
+	count = topCount,
+	mode?: Mode,
+): Result[] {
+	const pool = mode
+		? results.filter((result) => result.mode === mode)
+		: results;
+	return rankResults(pool).slice(0, count);
 }
 
 export function formatTime(timeMs: number): string {
