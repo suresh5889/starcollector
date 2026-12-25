@@ -4,8 +4,11 @@ import {
 	createAdventure,
 	fresh,
 	nextShownIds,
+	questionLimitMs,
 	reduce,
+	remainingQuestionMs,
 	restore,
+	retuneAdventure,
 	type State,
 	stars,
 } from "../src/game";
@@ -136,6 +139,91 @@ test("completion time starts when the first question opens", () => {
 	expect(restore(JSON.stringify(next.save)).adventure?.startedAt).toBe(
 		startedAt,
 	);
+});
+
+test("leaving a timed question keeps the remaining time", () => {
+	let state = launch("medium");
+	state = reduce(state, { type: "open", star: 1 });
+	const openedAt = state.save.adventure?.questionOpenedAt;
+	expect(openedAt).toEqual(expect.any(Number));
+	expect(state.save.adventure?.timerLeftMs).toBe(questionLimitMs);
+	expect(
+		remainingQuestionMs(
+			state.save.adventure as Adventure,
+			(openedAt as number) + 1800,
+		),
+	).toBe(questionLimitMs - 1800);
+	const home = reduce(state, { type: "home" });
+	expect(home.save.adventure?.questionOpenedAt).toBeUndefined();
+	expect(home.save.adventure?.timerLeftMs).toBeLessThanOrEqual(questionLimitMs);
+	expect(home.save.adventure?.activeStarId).toBe(1);
+	const resumed = reduce(home, { type: "resume" });
+	expect(resumed.screen).toBe("challenge");
+	expect(resumed.save.adventure?.questionOpenedAt).toEqual(expect.any(Number));
+	expect(resumed.save.adventure?.timerLeftMs).toBe(
+		home.save.adventure?.timerLeftMs,
+	);
+	expect(restore(JSON.stringify(home.save)).adventure?.timerLeftMs).toBe(
+		home.save.adventure?.timerLeftMs,
+	);
+});
+
+test("changing difficulty retunes an unfinished adventure", () => {
+	let state = launch("easy");
+	state = reduce(state, { type: "open", star: 1 });
+	state = reduce(state, {
+		type: "answer",
+		star: 1,
+		option: bank.get(state.save.adventure?.assignments[0].questionId as string)
+			?.correct as string,
+	});
+	state = reduce(state, { type: "continue" });
+	const current = state.save.adventure;
+	if (!current) throw new Error("No adventure");
+	const next = retuneAdventure(current, "hard");
+	expect(next.mode).toBe("hard");
+	expect(next.collectedStarIds).toEqual([1]);
+	expect(next.resolvedStarIds).toEqual([1]);
+	expect(next.startedAt).toBe(current.startedAt);
+	expect(
+		next.assignments.every((a) => bank.get(a.questionId)?.mode === "hard"),
+	).toBe(true);
+	const resumed = reduce(
+		{ screen: "welcome", save: { ...state.save, adventure: next } },
+		{ type: "resume" },
+	);
+	expect(resumed.save.adventure?.mode).toBe("hard");
+	expect(resumed.screen).toBe("garden");
+});
+
+test("completion time stops when the last star is resolved", () => {
+	let state = launch();
+	const adventure = state.save.adventure;
+	if (!adventure) throw new Error("No adventure");
+	for (const { starId: star, questionId } of adventure.assignments) {
+		state = reduce(state, { type: "open", star });
+		state = reduce(state, {
+			type: "answer",
+			star,
+			option: bank.get(questionId)?.correct as string,
+		});
+		if (star < 5) state = reduce(state, { type: "continue" });
+	}
+	const finishedAt = state.save.adventure?.finishedAt;
+	expect(finishedAt).toEqual(expect.any(Number));
+	expect(state.save.adventure?.startedAt).toEqual(expect.any(Number));
+	expect(finishedAt as number).toBeGreaterThanOrEqual(
+		state.save.adventure?.startedAt as number,
+	);
+	const later = reduce(state, { type: "continue" });
+	expect(later.screen).toBe("complete");
+	expect(later.save.adventure?.finishedAt).toBe(finishedAt);
+	expect(
+		reduce(later, {
+			type: "finish",
+			finishedAt: (finishedAt as number) + 5000,
+		}),
+	).toBe(later);
 });
 
 test("locked stars, retries, Home and Back preserve identity, choices and score", () => {

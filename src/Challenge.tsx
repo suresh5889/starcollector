@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import type { Adventure } from "./game";
+import { type Adventure, remainingQuestionMs } from "./game";
 import { Art, Icon, Picture, Plant, Sparkles } from "./Pictures";
 import { bank, type Question, timedMode } from "./questions";
-
-const limitMs = 5000;
 
 function Stimulus({ q }: { q: Question }) {
 	const [marked, setMarked] = useState<number[]>([]);
@@ -64,25 +62,30 @@ export function Challenge({
 	const q = bank.get(assignment.questionId);
 	const timed = timedMode(adventure.mode);
 	const closed = Boolean(rewarded || missed);
-	const [left, setLeft] = useState(5);
+	const [left, setLeft] = useState(() =>
+		Math.max(0, Math.ceil(remainingQuestionMs(adventure) / 1000)),
+	);
 
 	const timeoutRef = useRef(timeout);
 	timeoutRef.current = timeout;
 
 	useEffect(() => {
-		setLeft(5);
 		if (!timed || closed) return;
-		const started = Date.now();
-		const tick = window.setInterval(() => {
-			const remain = Math.max(0, limitMs - (Date.now() - started));
-			setLeft(Math.ceil(remain / 1000));
+		const tick = () => {
+			const remain = remainingQuestionMs(adventure);
+			setLeft(Math.max(0, Math.ceil(remain / 1000)));
 			if (remain <= 0) {
-				window.clearInterval(tick);
 				timeoutRef.current();
+				return true;
 			}
+			return false;
+		};
+		if (tick()) return;
+		const id = window.setInterval(() => {
+			if (tick()) window.clearInterval(id);
 		}, 100);
-		return () => window.clearInterval(tick);
-	}, [closed, timed]);
+		return () => window.clearInterval(id);
+	}, [adventure, closed, timed]);
 
 	if (!q) return null;
 	const pictured = new Set([

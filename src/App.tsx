@@ -9,7 +9,14 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { Challenge } from "./Challenge";
-import { createAdventure, fresh, nextShownIds, reduce, stars } from "./game";
+import {
+	createAdventure,
+	fresh,
+	nextShownIds,
+	reduce,
+	retuneAdventure,
+	stars,
+} from "./game";
 import { Art, Explorer, FlowerBed, Icon, Plant, Sparkles } from "./Pictures";
 import {
 	characterForGender,
@@ -239,14 +246,22 @@ function App() {
 			screen !== "complete" ||
 			!adventure ||
 			adventure.resolvedStarIds.length !== stars.length ||
-			adventure.finishedAt !== undefined ||
 			adventure.startedAt === undefined
 		)
 			return;
-		const key = `${current.id}:${adventure.startedAt ?? 0}`;
+		const finishedAt = adventure.finishedAt ?? Date.now();
+		const key = `${current.id}:${adventure.startedAt}:${finishedAt}`;
 		if (recorded.current === key) return;
+		if (
+			results.some(
+				(result) =>
+					result.profileId === current.id && result.finishedAt === finishedAt,
+			)
+		) {
+			recorded.current = key;
+			return;
+		}
 		recorded.current = key;
-		const finishedAt = Date.now();
 		const timeMs = Math.max(
 			0,
 			finishedAt - (adventure.startedAt ?? finishedAt),
@@ -301,7 +316,7 @@ function App() {
 			}
 			return nextStore;
 		});
-	}, [adventure, current, save, screen]);
+	}, [adventure, current, results, save, screen]);
 
 	function selectProfile(profile: Profile) {
 		writeCurrentProfileId(profile.id);
@@ -410,11 +425,7 @@ function App() {
 		return () => window.removeEventListener("popstate", back);
 	}, [screen]);
 
-	function start() {
-		replay.current?.close();
-		const shownIds = current?.shown[mode] ?? [];
-		const nextAdventure = createAdventure(adventure, mode, shownIds);
-		send({ type: "start", adventure: nextAdventure });
+	function rememberShown(nextMode: Mode, questionIds: string[]) {
 		if (!currentId) return;
 		setStore((previous) => {
 			const next: ProfileStore = {
@@ -425,12 +436,10 @@ function App() {
 								...profile,
 								shown: {
 									...profile.shown,
-									[mode]: nextShownIds(
-										mode,
-										profile.shown[mode],
-										nextAdventure.assignments.map(
-											(assignment) => assignment.questionId,
-										),
+									[nextMode]: nextShownIds(
+										nextMode,
+										profile.shown[nextMode],
+										questionIds,
 									),
 								},
 							}
@@ -445,10 +454,34 @@ function App() {
 			return next;
 		});
 	}
+	function start() {
+		replay.current?.close();
+		const shownIds = current?.shown[mode] ?? [];
+		const nextAdventure = createAdventure(adventure, mode, shownIds);
+		send({ type: "start", adventure: nextAdventure });
+		rememberShown(
+			mode,
+			nextAdventure.assignments.map((assignment) => assignment.questionId),
+		);
+	}
 	function play() {
 		if (!adventure) start();
 		else if (done === 5) replay.current?.showModal();
-		else send({ type: "resume" });
+		else {
+			if (mode !== adventure.mode) {
+				const nextAdventure = retuneAdventure(
+					adventure,
+					mode,
+					current?.shown[mode] ?? [],
+				);
+				send({ type: "retune", adventure: nextAdventure });
+				rememberShown(
+					mode,
+					nextAdventure.assignments.map((assignment) => assignment.questionId),
+				);
+			}
+			send({ type: "resume" });
+		}
 	}
 
 	const onTimeout = useCallback(() => {

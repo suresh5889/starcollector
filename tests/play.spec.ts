@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { Adventure } from "../src/game";
-import { currentProfileKey, profilesKey } from "../src/profiles";
+import { currentProfileKey, formatTime, profilesKey } from "../src/profiles";
 import { bank } from "../src/questions";
 
 const button = (page: Page, name: string) =>
@@ -491,4 +491,92 @@ test("medium uses a five-second timer and one attempt", async ({ page }) => {
 	});
 	expect((await saved(page)).collectedStarIds).toEqual([]);
 	expect((await saved(page)).resolvedStarIds).toEqual([1, 2]);
+});
+
+test("reopening a timed question continues the remaining time", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await enterName(page, "Maya", "Girl");
+	await button(page, "Medium, Ages 5–8").click();
+	await button(page, "Play").click();
+	await button(page, "Star 1: Ready").click();
+	await expect(page.getByRole("timer")).toHaveText("5s");
+	await page.waitForTimeout(1600);
+	const beforeLeave = await page.getByRole("timer").innerText();
+	expect(beforeLeave).toMatch(/^[1-4]s$/);
+	await button(page, "Home").click();
+	await page.waitForTimeout(1200);
+	await button(page, "Continue").click();
+	const afterReturn = await page.getByRole("timer").innerText();
+	expect(afterReturn).toMatch(/^[1-4]s$/);
+	expect(Number.parseInt(afterReturn, 10)).toBeLessThanOrEqual(
+		Number.parseInt(beforeLeave, 10),
+	);
+	expect((await saved(page)).timerLeftMs).toBeLessThan(5000);
+});
+
+test("changing difficulty on Home applies to the resumed adventure", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await enterName(page, "Maya", "Girl");
+	await button(page, "Play").click();
+	await button(page, "Star 1: Ready").click();
+	const first = await saved(page);
+	await button(
+		page,
+		bank.get(first.assignments[0].questionId)?.correct as string,
+	).click();
+	await button(page, "Continue").click();
+	await button(page, "Home").click();
+	await button(page, "Hard, Ages 9+").click();
+	await button(page, "Continue").click();
+	const resumed = await saved(page);
+	expect(resumed.mode).toBe("hard");
+	expect(resumed.collectedStarIds).toEqual([1]);
+	await expect(
+		page.getByRole("button", { name: "Star 2: Ready" }),
+	).toBeVisible();
+	await button(page, "Star 2: Ready").click();
+	await expect(page.getByRole("timer")).toBeVisible();
+	const question = bank.get((await saved(page)).assignments[1].questionId);
+	expect(question?.mode).toBe("hard");
+});
+
+test("celebration wait is excluded from the recorded completion time", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await enterName(page, "Maya", "Girl");
+	await button(page, "Play").click();
+	const adventure = await saved(page);
+	for (const { starId, questionId } of adventure.assignments) {
+		await button(page, `Star ${starId}: Ready`).click();
+		await button(page, bank.get(questionId)?.correct as string).click();
+		if (starId < 5) await button(page, "Continue").click();
+	}
+	const answered = await saved(page);
+	expect(answered.finishedAt).toEqual(expect.any(Number));
+	expect(answered.startedAt).toEqual(expect.any(Number));
+	const playedMs =
+		(answered.finishedAt as number) - (answered.startedAt as number);
+	await page.waitForTimeout(2500);
+	await button(page, "Continue").click();
+	await expect(page.getByRole("heading", { level: 1 })).toContainText(
+		"Great job,",
+	);
+	await page.waitForTimeout(1500);
+	await button(page, "Top 5").click();
+	const board = page.getByRole("dialog", { name: "Top 5" });
+	await expect(board).toBeVisible();
+	const shown = await board.locator(".score-time").innerText();
+	const recorded = await page.evaluate(() => {
+		const results = JSON.parse(
+			localStorage.getItem("star-collector:results") as string,
+		) as { timeMs: number }[];
+		return results[0]?.timeMs ?? -1;
+	});
+	expect(recorded).toBe(playedMs);
+	expect(shown).toBe(formatTime(recorded));
 });

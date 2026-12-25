@@ -4,6 +4,7 @@ export const storageKey = "nila-star-collector:v1";
 export const characters = ["nila", "violet", "rio"] as const;
 export type Character = (typeof characters)[number];
 export const stars = [1, 2, 3, 4, 5] as const;
+export const questionLimitMs = 5000;
 type Assignment = { starId: number; questionId: string; optionOrder: string[] };
 export type Adventure = {
 	mode: Mode;
@@ -13,6 +14,8 @@ export type Adventure = {
 	activeStarId: number | null;
 	startedAt?: number;
 	finishedAt?: number;
+	timerLeftMs?: number;
+	questionOpenedAt?: number;
 };
 export type Save = {
 	schemaVersion: 2;
@@ -135,6 +138,66 @@ function readTime(value: unknown): number | undefined {
 		: undefined;
 }
 
+function timedAdventure(adventure: Adventure): boolean {
+	return adventure.mode !== "easy" && adventure.activeStarId !== null;
+}
+
+export function remainingQuestionMs(
+	adventure: Adventure,
+	now = Date.now(),
+): number {
+	const left = adventure.timerLeftMs ?? questionLimitMs;
+	if (adventure.questionOpenedAt === undefined) return Math.max(0, left);
+	return Math.max(0, left - Math.max(0, now - adventure.questionOpenedAt));
+}
+
+export function pauseQuestionTimer(
+	adventure: Adventure,
+	now = Date.now(),
+): Adventure {
+	if (!timedAdventure(adventure) || adventure.questionOpenedAt === undefined)
+		return adventure;
+	return {
+		...adventure,
+		timerLeftMs: remainingQuestionMs(adventure, now),
+		questionOpenedAt: undefined,
+	};
+}
+
+export function startQuestionTimer(
+	adventure: Adventure,
+	now = Date.now(),
+): Adventure {
+	if (!timedAdventure(adventure))
+		return { ...adventure, questionOpenedAt: undefined };
+	if (adventure.questionOpenedAt !== undefined) return adventure;
+	return {
+		...adventure,
+		timerLeftMs: adventure.timerLeftMs ?? questionLimitMs,
+		questionOpenedAt: now,
+	};
+}
+
+export function retuneAdventure(
+	current: Adventure,
+	mode: Mode,
+	shownIds: readonly string[] = [],
+): Adventure {
+	if (current.mode === mode) return current;
+	const drawn = createAdventure(current, mode, shownIds);
+	return {
+		...drawn,
+		collectedStarIds: [...current.collectedStarIds],
+		resolvedStarIds: [...current.resolvedStarIds],
+		activeStarId: current.activeStarId,
+		startedAt: current.startedAt,
+		finishedAt: current.finishedAt,
+		timerLeftMs:
+			current.activeStarId && mode !== "easy" ? questionLimitMs : undefined,
+		questionOpenedAt: undefined,
+	};
+}
+
 function readAdventure(
 	adventure: unknown,
 	fallbackMode: Mode,
@@ -145,6 +208,8 @@ function readAdventure(
 		collectedStarIds?: number[];
 		startedAt?: unknown;
 		finishedAt?: unknown;
+		timerLeftMs?: unknown;
+		questionOpenedAt?: unknown;
 	};
 	const mode = modes.includes(data.mode as Mode)
 		? (data.mode as Mode)
@@ -203,6 +268,8 @@ function readAdventure(
 		resolvedStarIds,
 		startedAt: readTime(data.startedAt),
 		finishedAt: readTime(data.finishedAt),
+		timerLeftMs: readTime(data.timerLeftMs),
+		questionOpenedAt: readTime(data.questionOpenedAt),
 	};
 }
 
@@ -239,6 +306,7 @@ type Event =
 	| { type: "select"; character: Character }
 	| { type: "load"; save: Save }
 	| { type: "start"; adventure: Adventure }
+	| { type: "retune"; adventure: Adventure }
 	| { type: "finish"; finishedAt: number }
 	| { type: "home" | "resume" | "flowers" | "back" | "continue" }
 	| { type: "open"; star: number }
@@ -248,6 +316,7 @@ type Event =
 function closeStar(state: State, star: number, collected: boolean): State {
 	const a = state.save.adventure;
 	if (!a) return state;
+	const resolvedStarIds = [...a.resolvedStarIds, star];
 	return {
 		screen: state.screen,
 		rewarded: collected ? star : undefined,
@@ -260,8 +329,14 @@ function closeStar(state: State, star: number, collected: boolean): State {
 				collectedStarIds: collected
 					? [...a.collectedStarIds, star]
 					: a.collectedStarIds,
-				resolvedStarIds: [...a.resolvedStarIds, star],
+				resolvedStarIds,
 				activeStarId: null,
+				timerLeftMs: undefined,
+				questionOpenedAt: undefined,
+				finishedAt:
+					resolvedStarIds.length === stars.length
+						? (a.finishedAt ?? Date.now())
+						: a.finishedAt,
 			},
 		},
 	};
@@ -297,16 +372,36 @@ export function reduce(state: State, action: Event): State {
 				screen: "garden",
 				save: { ...save, adventure: action.adventure },
 			};
+		case "retune":
+			if (!a || resolved === stars.length) return state;
+			return {
+				...state,
+				wrong: undefined,
+				save: { ...save, adventure: action.adventure },
+			};
 		case "home":
-			return { screen: "welcome", save };
+			return {
+				screen: "welcome",
+				save: a ? { ...save, adventure: pauseQuestionTimer(a) } : save,
+			};
 		case "back":
 			return {
 				screen:
 					screen === "challenge" || screen === "flowers" ? map : "welcome",
-				save,
+				save:
+					a && screen === "challenge"
+						? { ...save, adventure: pauseQuestionTimer(a) }
+						: save,
 			};
 		case "resume":
-			return a ? { screen: a.activeStarId ? "challenge" : map, save } : state;
+			if (!a) return state;
+			return {
+				screen: a.activeStarId ? "challenge" : map,
+				save: {
+					...save,
+					adventure: a.activeStarId ? startQuestionTimer(a) : a,
+				},
+			};
 		case "flowers":
 			return a ? { screen: "flowers", save } : state;
 		case "open":
@@ -316,11 +411,19 @@ export function reduce(state: State, action: Event): State {
 				screen: "challenge",
 				save: {
 					...save,
-					adventure: {
+					adventure: startQuestionTimer({
 						...a,
 						activeStarId: action.star,
 						startedAt: a.startedAt ?? Date.now(),
-					},
+						timerLeftMs:
+							a.activeStarId === action.star
+								? a.timerLeftMs
+								: a.mode === "easy"
+									? undefined
+									: questionLimitMs,
+						questionOpenedAt:
+							a.activeStarId === action.star ? a.questionOpenedAt : undefined,
+					}),
 				},
 			};
 		case "answer": {
