@@ -1696,14 +1696,15 @@ aside {
 .garden-stage {
 	position: relative;
 	display: grid;
-	grid-template-columns: minmax(72px, 18%) 1fr;
+	grid-template-columns: minmax(92px, 20%) 1fr;
 	align-items: end;
-	gap: 8px;
-	min-height: 280px;
+	gap: 4px;
+	min-height: 300px;
 }
 .garden-explorer {
 	position: relative;
-	height: 180px;
+	height: 210px;
+	z-index: 2;
 }
 .garden-explorer .explorer {
 	position: relative;
@@ -1717,25 +1718,48 @@ aside {
 }
 .watering-can {
 	position: absolute;
-	right: -8px;
-	bottom: 28%;
-	width: 72px;
+	left: 2%;
+	bottom: 16%;
+	width: 92px;
+	z-index: 3;
+	rotate: -12deg;
+	filter: drop-shadow(0 3px 2px #2a4a6633);
 }
-.watering-can svg {
+.watering-can svg,
+.can-art {
 	width: 100%;
 	height: auto;
 }
+.garden-beds {
+	position: relative;
+	padding: 28px 10px 8px;
+}
+.picket-fence,
+.fence-art {
+	position: absolute;
+	inset: 0 0 18% 0;
+	width: 100%;
+	height: 78%;
+	pointer-events: none;
+	z-index: 0;
+}
+.fence-art {
+	inset: 0;
+	height: 100%;
+}
 .plot-grid {
+	position: relative;
+	z-index: 1;
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 10px 12px;
-	padding: 8px 4px 18px;
+	gap: 8px 10px;
+	padding: 18px 8px 22px;
 }
 .plot {
 	position: relative;
 	min-width: 48px;
 	width: 100%;
-	height: 118px;
+	height: 128px;
 	padding: 6px;
 	border-radius: 50%;
 	background: transparent;
@@ -1747,28 +1771,28 @@ aside {
 }
 .plot-soil {
 	position: absolute;
-	inset: 18% 6% 8%;
+	inset: 28% 4% 4%;
 	border-radius: 50%;
-	background: radial-gradient(circle at 50% 40%, #8a5428, #5c3416 70%);
-	border: 5px solid #d7b07a;
+	background: radial-gradient(circle at 50% 38%, #9a6230, #5c3416 72%);
+	border: 6px solid #e2c08a;
 	box-shadow:
-		inset 0 6px 8px #3b210c66,
-		0 4px 0 #c9a06a;
+		inset 0 8px 10px #3b210c66,
+		0 5px 0 #c9a06a;
 }
 .plot img,
-.plot .bloom-art,
-.plot .seed-art {
+.plot .bloom-art {
 	position: relative;
 	z-index: 1;
-	width: 72px;
-	height: 84px;
+	width: 92px;
+	height: 124px;
 	object-fit: contain;
+	margin-bottom: 22px;
 }
 .plot-plus {
 	position: relative;
 	z-index: 1;
-	width: 36px;
-	height: 36px;
+	width: 38px;
+	height: 38px;
 	border-radius: 50%;
 	display: grid;
 	place-items: center;
@@ -1776,6 +1800,7 @@ aside {
 	color: white;
 	font-size: 28px;
 	line-height: 1;
+	margin-top: 18px;
 }
 .plot-water {
 	position: absolute;
@@ -1788,22 +1813,24 @@ aside {
 	pointer-events: none;
 	position: absolute;
 	inset: 0;
+	z-index: 2;
 }
 .garden-decor .decor {
 	position: absolute;
-	width: 56px;
+	width: 58px;
 }
 .garden-decor .butterfly {
-	top: 8%;
-	right: 8%;
+	top: 2%;
+	right: 10%;
 }
 .garden-decor .birdhouse {
-	top: 4%;
-	right: 2%;
+	top: 0;
+	right: 0;
 }
 .garden-decor .stones {
-	bottom: 4%;
-	left: 22%;
+	bottom: 2%;
+	left: 18%;
+	width: 92px;
 }
 .garden-hint {
 	text-align: center;
@@ -1816,10 +1843,21 @@ aside {
 	box-shadow: var(--shadow);
 	padding: 12px;
 	display: grid;
+	grid-template-columns: auto 1fr auto;
+	align-items: center;
 	gap: 10px;
 }
 .choose-seed {
+	display: grid;
+	justify-items: center;
+	gap: 4px;
+	width: 92px;
 	text-align: center;
+	font-size: clamp(14px, 2.4vw, 18px);
+}
+.choose-seed img {
+	width: 36px;
+	height: 36px;
 }
 .seed-row {
 	display: grid;
@@ -1827,20 +1865,32 @@ aside {
 	gap: 8px;
 }
 .seed-packet {
-	min-height: 88px;
-	border-radius: 18px;
+	min-height: 148px;
+	border: 0;
+	border-radius: 16px;
+	background: transparent;
+	box-shadow: none;
 	flex-direction: column;
-	padding: 8px 6px;
+	padding: 28px 8px 10px;
 	position: relative;
+	gap: 2px;
 }
-.seed-packet.rose {
-	background: linear-gradient(#ffe3ea, #ffd0dc);
+.seed-packet:disabled {
+	opacity: 0.92;
+	filter: saturate(0.85);
 }
-.seed-packet.daisy {
-	background: linear-gradient(#e7f4ff, #d5ecff);
+.packet-shell {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	z-index: 0;
 }
-.seed-packet.sunflower {
-	background: linear-gradient(#fff3c4, #ffe59a);
+.seed-packet .seed-art,
+.seed-packet b,
+.seed-packet small {
+	position: relative;
+	z-index: 1;
 }
 .seed-packet.selected {
 	outline: 4px solid #176916;
@@ -1848,26 +1898,50 @@ aside {
 }
 .seed-packet .icon {
 	position: absolute;
-	top: 6px;
-	right: 6px;
+	top: 10px;
+	right: 8px;
 	width: 18px;
 	height: 18px;
 	color: #176916;
+	z-index: 2;
 }
 .seed-art,
-.decor-art,
-.bloom-art {
+.decor-art {
 	width: 56px;
 	height: 56px;
 }
+.seed-packet .seed-art {
+	width: 52px;
+	height: 52px;
+}
+.bloom-art {
+	width: 92px;
+	height: 124px;
+}
+.pouch-art {
+	width: 28px;
+	height: 28px;
+}
+.seed-badge .pouch-art {
+	flex: none;
+}
 .garden-actions {
 	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
+	flex-direction: column;
+	align-items: stretch;
 	gap: 8px;
+	min-width: 168px;
+}
+.decorate-btn {
+	background: linear-gradient(#ffd0e4, #f7b3d0);
+	border-color: #fff4fa;
+}
+.decorate-btn .decor-art {
+	width: 28px;
+	height: 28px;
 }
 .garden-actions .primary {
-	font-size: clamp(18px, 3.4vw, 28px);
+	font-size: clamp(16px, 2.8vw, 24px);
 	height: auto;
 	min-height: 52px;
 }
@@ -1910,15 +1984,23 @@ aside {
 	left: 50%;
 	translate: -50%;
 	z-index: 8;
-	pointer-events: auto;
+	pointer-events: none;
 	padding: 8px 12px;
+}
+.unlock-toast button {
+	pointer-events: auto;
 }
 @media (max-width: 700px) {
 	.plot-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 	.plot {
-		height: 108px;
+		height: 118px;
+	}
+	.plot img,
+	.plot .bloom-art {
+		width: 78px;
+		height: 104px;
 	}
 	.scene.flowers header.garden-head {
 		display: flex;
@@ -1944,12 +2026,28 @@ aside {
 		grid-template-columns: 1fr;
 	}
 	.garden-explorer {
-		height: 120px;
+		height: 132px;
 		justify-self: start;
-		width: 110px;
+		width: 120px;
+	}
+	.watering-can {
+		left: 0;
+		bottom: 14%;
+		width: 68px;
+	}
+	.garden-tray {
+		grid-template-columns: 1fr;
+		justify-items: center;
+	}
+	.garden-actions {
+		width: 100%;
+		min-width: 0;
 	}
 	.garden-badges {
 		justify-content: center;
+	}
+	.fence-art {
+		height: 70%;
 	}
 }
 @media (prefers-reduced-motion: reduce) {

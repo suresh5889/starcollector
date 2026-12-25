@@ -1,4 +1,13 @@
 import { type ReactNode, useMemo, useState } from "react";
+import {
+	BloomArt,
+	DecorationArt,
+	PacketShell,
+	PicketFence,
+	SeedFlower,
+	SeedPouch,
+	WateringCan,
+} from "./GardenArt";
 import type { Character } from "./game";
 import {
 	activePatch,
@@ -22,92 +31,6 @@ import {
 import { Art, Explorer, Icon } from "./Pictures";
 import { possessive } from "./player";
 
-function SeedArt({ species }: { species: SeedType }) {
-	if (species === "rose")
-		return (
-			<svg viewBox="0 0 64 64" aria-hidden="true" className="seed-art">
-				<circle cx="32" cy="28" r="16" fill="#e23b4a" />
-				<circle cx="32" cy="28" r="8" fill="#ff8aa0" />
-				<path d="M32 42c-8 8-18 10-18 10s8-2 14-8" fill="#2f8a32" />
-				<path d="M32 42c8 8 18 10 18 10s-8-2-14-8" fill="#3ea043" />
-			</svg>
-		);
-	if (species === "daisy")
-		return (
-			<svg viewBox="0 0 64 64" aria-hidden="true" className="seed-art">
-				{[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
-					<ellipse
-						key={deg}
-						cx="32"
-						cy="16"
-						rx="6"
-						ry="12"
-						fill="#fffdf6"
-						stroke="#e6d7b0"
-						transform={`rotate(${deg} 32 32)`}
-					/>
-				))}
-				<circle cx="32" cy="32" r="8" fill="#f2c230" />
-			</svg>
-		);
-	return (
-		<svg viewBox="0 0 64 64" aria-hidden="true" className="seed-art">
-			{[0, 40, 80, 120, 160, 200, 240, 280, 320].map((deg) => (
-				<ellipse
-					key={deg}
-					cx="32"
-					cy="14"
-					rx="7"
-					ry="13"
-					fill="#f0b429"
-					transform={`rotate(${deg} 32 32)`}
-				/>
-			))}
-			<circle cx="32" cy="32" r="10" fill="#6b3a12" />
-		</svg>
-	);
-}
-
-function BloomArt({ species }: { species: SeedType }) {
-	if (species === "rose") return <Art name="red-flower" alt="" />;
-	if (species === "daisy")
-		return (
-			<svg viewBox="0 0 80 96" aria-hidden="true" className="bloom-art">
-				<path d="M40 50v40" stroke="#2f8a32" strokeWidth="5" />
-				{[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
-					<ellipse
-						key={deg}
-						cx="40"
-						cy="18"
-						rx="8"
-						ry="16"
-						fill="#fffef8"
-						stroke="#ead9b0"
-						transform={`rotate(${deg} 40 40)`}
-					/>
-				))}
-				<circle cx="40" cy="40" r="10" fill="#f2c230" />
-			</svg>
-		);
-	return (
-		<svg viewBox="0 0 80 96" aria-hidden="true" className="bloom-art">
-			<path d="M40 52v38" stroke="#2f8a32" strokeWidth="5" />
-			{[0, 36, 72, 108, 144, 180, 216, 252, 288, 324].map((deg) => (
-				<ellipse
-					key={deg}
-					cx="40"
-					cy="16"
-					rx="8"
-					ry="16"
-					fill="#f0b429"
-					transform={`rotate(${deg} 40 40)`}
-				/>
-			))}
-			<circle cx="40" cy="40" r="12" fill="#6b3a12" />
-		</svg>
-	);
-}
-
 function PlotFace({ plot }: { plot: Plot }) {
 	if (plot.stage === "empty")
 		return (
@@ -124,27 +47,8 @@ function PlotFace({ plot }: { plot: Plot }) {
 				</span>
 			</>
 		);
+	if (plot.species === "rose") return <Art name="red-flower" alt="" />;
 	return <BloomArt species={plot.species} />;
-}
-
-function DecorationArt({ id }: { id: DecorationId }) {
-	if (id === "butterfly") return <Art name="butterfly" alt="" />;
-	if (id === "birdhouse")
-		return (
-			<svg viewBox="0 0 64 64" aria-hidden="true" className="decor-art">
-				<path d="M32 8 8 28h48Z" fill="#c4532a" />
-				<rect x="16" y="28" width="32" height="26" rx="3" fill="#f0d2a0" />
-				<circle cx="32" cy="40" r="6" fill="#5a2e1c" />
-				<rect x="30" y="50" width="4" height="10" fill="#8a5a2b" />
-			</svg>
-		);
-	return (
-		<svg viewBox="0 0 64 64" aria-hidden="true" className="decor-art">
-			<ellipse cx="16" cy="40" rx="10" ry="6" fill="#c8b59a" />
-			<ellipse cx="32" cy="34" rx="10" ry="6" fill="#d7c4a8" />
-			<ellipse cx="48" cy="40" rx="10" ry="6" fill="#c8b59a" />
-		</svg>
-	);
 }
 
 type Props = {
@@ -243,7 +147,7 @@ export function MyGarden({
 				</div>
 				<div className="garden-badges">
 					<div className="badge seed-badge">
-						<span aria-hidden="true">🌱</span>
+						<SeedPouch />
 						{seeds} {seeds === 1 ? "seed" : "seeds"}
 					</div>
 					<div className="badge">
@@ -289,53 +193,44 @@ export function MyGarden({
 						playerName={playerName}
 					/>
 					<span className="watering-can" aria-hidden="true">
-						<svg viewBox="0 0 64 48" aria-hidden="true">
-							<rect x="8" y="16" width="28" height="20" rx="6" fill="#3aa0d8" />
-							<path
-								d="M36 22h12l8 8"
-								fill="none"
-								stroke="#3aa0d8"
-								strokeWidth="5"
-							/>
-							<path
-								d="M14 16c0-8 16-8 16 0"
-								fill="none"
-								stroke="#2b7eae"
-								strokeWidth="4"
-							/>
-						</svg>
+						<WateringCan pouring={happy} />
 					</span>
 				</div>
-				<div className="plot-grid">
-					{patch.plots.map((plot, index) => (
-						<button
-							key={plot.id}
-							type="button"
-							className={`plot ${plot.stage}`}
-							aria-label={plotLabel(plot, index)}
-							onClick={() => tapPlot(plot)}
-						>
-							<span className="plot-soil" />
-							<PlotFace plot={plot} />
-						</button>
-					))}
-				</div>
-				<div className="garden-decor" aria-hidden="true">
-					{patch.decorations.includes("butterfly") && (
-						<span className="decor butterfly">
-							<Art name="butterfly" alt="" />
-						</span>
-					)}
-					{patch.decorations.includes("birdhouse") && (
-						<span className="decor birdhouse">
-							<DecorationArt id="birdhouse" />
-						</span>
-					)}
-					{patch.decorations.includes("stepping-stones") && (
-						<span className="decor stones">
-							<DecorationArt id="stepping-stones" />
-						</span>
-					)}
+				<div className="garden-beds">
+					<span className="picket-fence">
+						<PicketFence />
+					</span>
+					<div className="plot-grid">
+						{patch.plots.map((plot, index) => (
+							<button
+								key={plot.id}
+								type="button"
+								className={`plot ${plot.stage}`}
+								aria-label={plotLabel(plot, index)}
+								onClick={() => tapPlot(plot)}
+							>
+								<span className="plot-soil" />
+								<PlotFace plot={plot} />
+							</button>
+						))}
+					</div>
+					<div className="garden-decor" aria-hidden="true">
+						{patch.decorations.includes("butterfly") && (
+							<span className="decor butterfly">
+								<DecorationArt id="butterfly" />
+							</span>
+						)}
+						{patch.decorations.includes("birdhouse") && (
+							<span className="decor birdhouse">
+								<DecorationArt id="birdhouse" />
+							</span>
+						)}
+						{patch.decorations.includes("stepping-stones") && (
+							<span className="decor stones">
+								<DecorationArt id="stepping-stones" />
+							</span>
+						)}
+					</div>
 				</div>
 			</div>
 			<p className="garden-hint" role="status">
@@ -343,7 +238,10 @@ export function MyGarden({
 				{selectedLabel ? ` ${selectedLabel} is ready.` : ""}
 			</p>
 			<div className="garden-tray">
-				<p className="choose-seed">Choose a seed</p>
+				<p className="choose-seed">
+					<Art name="sprout" alt="" />
+					Choose a seed
+				</p>
 				<div className="seed-row">
 					{seedTypes.map((species) => {
 						const count = garden.seeds[species];
@@ -358,7 +256,8 @@ export function MyGarden({
 								disabled={count < 1}
 								onClick={() => chooseSeed(species)}
 							>
-								<SeedArt species={species} />
+								<PacketShell species={species} />
+								<SeedFlower species={species} />
 								<b>{seedLabels[species]}</b>
 								<small>×{count}</small>
 								{pressed && <Icon name="check" />}
@@ -369,9 +268,10 @@ export function MyGarden({
 				<div className="garden-actions">
 					<button
 						type="button"
-						className="secondary"
+						className="decorate-btn"
 						onClick={() => setDecorating(true)}
 					>
+						<DecorationArt id="butterfly" />
 						Decorate
 					</button>
 					{showNewPatch && (

@@ -202,6 +202,11 @@ function App() {
 	const [gardenNotice, setGardenNotice] = useState("");
 	const [gardenHappy, setGardenHappy] = useState(false);
 	const [unlockToast, setUnlockToast] = useState("");
+	useEffect(() => {
+		if (!unlockToast) return;
+		const timer = window.setTimeout(() => setUnlockToast(""), 4200);
+		return () => window.clearTimeout(timer);
+	}, [unlockToast]);
 
 	function commitStore(next: ProfileStore, previousIds?: readonly string[]) {
 		try {

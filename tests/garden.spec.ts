@@ -42,6 +42,47 @@ async function currentGarden(page: Page) {
 	);
 }
 
+async function currentAdventure(page: Page) {
+	return page.evaluate(
+		({ profilesKey, currentProfileKey }) => {
+			const store = JSON.parse(localStorage.getItem(profilesKey) as string);
+			const id = sessionStorage.getItem(currentProfileKey);
+			return store.profiles.find((profile: { id: string }) => profile.id === id)
+				.save.adventure;
+		},
+		{ profilesKey, currentProfileKey },
+	);
+}
+
+async function finishEasyRound(page: Page) {
+	for (let starId = 1; starId <= 5; starId++) {
+		await button(page, `Star ${starId}: Ready`).click();
+		const adventure = await currentAdventure(page);
+		const assignment = adventure.assignments.find(
+			(entry: { starId: number }) => entry.starId === starId,
+		);
+		const question = bank.get(assignment.questionId);
+		await button(page, question?.correct as string).click();
+		await button(page, "Continue").click();
+	}
+}
+
+async function plantAvailableSeeds(page: Page) {
+	for (let plot = 1; plot <= 8; plot++) {
+		const garden = await currentGarden(page);
+		const species = (["rose", "daisy", "sunflower"] as const).find(
+			(entry) => garden.seeds[entry] > 0,
+		);
+		if (!species) break;
+		const label = species[0].toUpperCase() + species.slice(1);
+		await button(
+			page,
+			`${label} seeds, ${garden.seeds[species]} available`,
+		).click();
+		await button(page, `Plot ${plot}, empty`).click();
+	}
+}
+
 test("new player can open an empty garden, earn a seed, plant and water", async ({
 	page,
 }) => {
@@ -172,4 +213,51 @@ test("legacy garden stars migrate into blooms without granting seeds", async ({
 	await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
 		"3 stars",
 	);
+});
+
+test("decoration unlocks can be toggled and a full patch can grow", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await enterName(page, "Maya", "Girl");
+	await button(page, "Play").click();
+	await confirmFirstPlay(page);
+	await finishEasyRound(page);
+	await expect(page.locator(".unlock-toast")).toContainText(
+		"You unlocked a butterfly!",
+	);
+	await button(page, "My garden").click();
+	await expect(page.locator(".picket-fence")).toHaveCount(1);
+	await button(page, "Decorate").click();
+	const butterfly = page
+		.locator(".decor-card")
+		.filter({ hasText: "Butterfly" });
+	await expect(butterfly).toContainText("Off");
+	await expect(
+		page.locator(".decor-card").filter({ hasText: "Birdhouse" }),
+	).toBeDisabled();
+	await butterfly.click();
+	await expect(page.locator(".garden-decor .butterfly")).toHaveCount(1);
+	await butterfly.click();
+	await expect(page.locator(".garden-decor .butterfly")).toHaveCount(0);
+	await butterfly.click();
+	await button(page, "Close").click();
+	await button(page, "Play & earn seeds").click();
+	await page
+		.getByRole("dialog", { name: "Play again?" })
+		.getByRole("button", { name: "Play again", exact: true })
+		.click();
+	await finishEasyRound(page);
+	await expect(page.locator(".unlock-toast")).toContainText(
+		"You unlocked a birdhouse!",
+	);
+	await button(page, "My garden").click();
+	await plantAvailableSeeds(page);
+	await expect(button(page, "New patch")).toBeVisible();
+	await button(page, "New patch").click();
+	await expect(page.locator(".patch-nav p")).toHaveText("Patch 2 of 2");
+	await expect(page.locator(".plot.empty")).toHaveCount(8);
+	await button(page, "Previous patch").click();
+	await expect(page.locator(".plot.sprout")).toHaveCount(8);
+	await expect(page.locator(".garden-decor .butterfly")).toHaveCount(1);
 });
