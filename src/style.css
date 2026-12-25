@@ -173,6 +173,25 @@ button:active:enabled {
 .intro h1 img {
 	width: 100%;
 }
+.title-card {
+	width: min(100%, 68cqh);
+	padding: 0.42em 0.7em 0.5em;
+	border: 6px solid #fffdf6;
+	border-radius: 46% 46% 40% 40% / 34% 34% 48% 48%;
+	background: linear-gradient(#fffef8, #fff1d2);
+	box-shadow: var(--shadow);
+	color: #5a2e1c;
+	font-size: clamp(28px, 6.4cqh, 64px);
+	line-height: 0.92;
+	text-wrap: balance;
+}
+.title-card span {
+	display: block;
+	font-size: 0.78em;
+}
+.complete .title-card span {
+	font-size: 1.12em;
+}
 .actions {
 	width: min(86%, 48cqh);
 	min-width: min(100%, 244px);
@@ -659,6 +678,42 @@ dialog > .primary {
 	margin: clamp(16px, 3vmin, 28px) auto 0;
 	width: 64%;
 }
+.name-prompt form {
+	display: grid;
+	gap: clamp(10px, 2vmin, 16px);
+	margin-top: clamp(14px, 3vmin, 24px);
+	justify-items: center;
+}
+.name-prompt label {
+	font-size: clamp(17px, 2.6vmin, 22px);
+}
+.name-prompt input {
+	width: min(100%, 320px);
+	min-height: 56px;
+	padding: 0.35em 0.8em;
+	border: 3px solid #ffc674;
+	border-radius: 18px;
+	background: #fffdf6;
+	color: var(--brown);
+	font:
+		700 clamp(22px, 4vmin, 30px) / 1.1 Fredoka,
+		Nunito,
+		sans-serif;
+	text-align: center;
+}
+.name-prompt input:focus-visible {
+	outline: 4px solid #35198d;
+	outline-offset: 4px;
+	box-shadow: 0 0 0 9px white;
+}
+.name-prompt .primary {
+	margin-top: 4px;
+	width: min(100%, 280px);
+}
+.name-prompt .primary:disabled {
+	filter: grayscale(0.25);
+	opacity: 0.72;
+}
 aside {
 	position: fixed;
 	bottom: 0;
@@ -779,6 +834,10 @@ aside {
 	.intro h1 {
 		width: min(82%, 45cqh);
 	}
+	.title-card {
+		width: min(82%, 45cqh);
+		font-size: clamp(26px, 5.2cqh, 48px);
+	}
 	.explorer {
 		left: 48%;
 		bottom: 12%;
@@ -806,6 +865,9 @@ aside {
 		top: 10%;
 	}
 	.welcome:has(> .garden-link) h1 {
+		width: min(78%, 39cqh);
+	}
+	.welcome:has(> .garden-link) .title-card {
 		width: min(78%, 39cqh);
 	}
 	.garden {
@@ -950,7 +1012,8 @@ aside {
 		gap: 0;
 		justify-content: flex-start;
 	}
-	.complete .intro h1 {
+	.complete .intro h1,
+	.complete .title-card {
 		width: min(80cqw, 40cqh);
 	}
 	.five {
@@ -1022,7 +1085,8 @@ aside {
 		inset: 0 8% 1% 42%;
 		gap: 2.5cqh;
 	}
-	.intro h1 {
+	.intro h1,
+	.title-card {
 		width: min(98%, 62cqh);
 	}
 	.primary,
@@ -1162,5 +1226,12 @@ aside {
 	}
 	dialog > .primary {
 		margin-top: 10px;
+	}
+	.name-prompt form {
+		margin-top: 10px;
+		gap: 8px;
+	}
+	.name-prompt input {
+		min-height: 48px;
 	}
 }

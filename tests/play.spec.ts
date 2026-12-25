@@ -10,6 +10,14 @@ const saved = (page: Page): Promise<Adventure> =>
 		storageKey,
 	);
 
+async function enterName(page: Page, name = "Maya") {
+	const prompt = page.getByRole("dialog", { name: "What is your name?" });
+	if (!(await prompt.isVisible())) return;
+	await page.getByRole("textbox", { name: "Your name" }).fill(name);
+	await button(page, "Let's play").click();
+	await expect(prompt).toBeHidden();
+}
+
 async function checkLayout(page: Page) {
 	const problems = await page.evaluate(async () => {
 		await document.fonts.ready;
@@ -65,14 +73,26 @@ for (const [width, height] of [
 				if (!req.isNavigationRequest()) errors.push(req.url());
 			});
 			await page.goto("/");
+			await expect(
+				page.getByRole("dialog", { name: "What is your name?" }),
+			).toBeVisible();
+			await expect(page.getByText("Nila", { exact: true })).toHaveCount(0);
 			await checkLayout(page);
+			await enterName(page);
+			await checkLayout(page);
+			await expect(page.getByRole("heading", { level: 1 })).toContainText(
+				"Maya's",
+			);
 			await tap("Choose character");
 			await checkLayout(page);
-			await tap("Safari Nila");
+			await tap("Safari explorer");
 			await tap("Done");
 			await page.reload();
 			await expect(
-				page.getByAltText("Nila in purple with a hat"),
+				page.getByRole("dialog", { name: "What is your name?" }),
+			).toHaveCount(0);
+			await expect(
+				page.getByAltText("Maya in purple with a hat"),
 			).toBeVisible();
 			await tap("Play");
 			await tap("My garden");
@@ -95,6 +115,7 @@ for (const [width, height] of [
 					await tap("Back");
 					await tap(ready);
 					await page.reload();
+					await enterName(page);
 					await tap("Continue");
 					await expect(page.locator("main h2")).toHaveText(q.prompt);
 					expect((await saved(page)).assignments).toEqual(original.assignments);
@@ -119,7 +140,10 @@ for (const [width, height] of [
 				await expect(page.locator(".prize h2")).toHaveText("Wonderful!");
 				await checkLayout(page);
 				expect((await saved(page)).collectedStarIds).toHaveLength(starId);
-				if (starId === 2) await page.reload();
+				if (starId === 2) {
+					await page.reload();
+					await enterName(page);
+				}
 				await tap("Continue");
 				if (starId === 3) {
 					await tap("My garden");
@@ -128,7 +152,12 @@ for (const [width, height] of [
 					await tap("Back");
 				}
 			}
-			await expect(page.getByAltText("Great job, Nila!")).toBeVisible();
+			await expect(page.getByRole("heading", { level: 1 })).toContainText(
+				"Great job,",
+			);
+			await expect(page.getByRole("heading", { level: 1 })).toContainText(
+				"Maya!",
+			);
 			await expect(page.getByAltText("Gold star")).toHaveCount(5);
 			await checkLayout(page);
 			await tap("My garden");
@@ -139,6 +168,7 @@ for (const [width, height] of [
 			await tap("Cancel");
 			expect((await saved(page)).collectedStarIds).toHaveLength(5);
 			await page.reload();
+			await enterName(page);
 			await tap("Play again");
 			await page
 				.getByRole("dialog")
@@ -150,7 +180,7 @@ for (const [width, height] of [
 				original.assignments.map((a) => a.questionId),
 			);
 			await expect(
-				page.getByAltText("Nila in purple with a hat"),
+				page.getByAltText("Maya in purple with a hat"),
 			).toBeVisible();
 			expect(errors).toEqual([]);
 		});
@@ -159,6 +189,7 @@ for (const [width, height] of [
 
 test("keyboard only and reduced motion", async ({ page }) => {
 	await page.goto("/");
+	await enterName(page);
 	async function choose(name: string) {
 		for (let i = 0; i < 12; i++) {
 			await page.keyboard.press("Tab");
@@ -180,7 +211,7 @@ test("keyboard only and reduced motion", async ({ page }) => {
 	}
 	await choose("My garden");
 	await choose("Back");
-	await expect(page.getByAltText("Great job, Nila!")).toBeVisible();
+	await expect(page.getByRole("heading", { level: 1 })).toContainText("Maya!");
 });
 
 test("read/write failures leave an in-memory game and one notice", async ({
@@ -192,6 +223,7 @@ test("read/write failures leave an in-memory game and one notice", async ({
 		};
 	});
 	await page.goto("/");
+	await enterName(page);
 	await button(page, "Play").click();
 	await button(page, "Star 1: Ready").click();
 	await expect(page.locator("aside")).toHaveCount(1);
@@ -200,8 +232,10 @@ test("read/write failures leave an in-memory game and one notice", async ({
 
 test("browser Back, rapid clicks and a corrupt save", async ({ page }) => {
 	await page.goto("/");
+	await enterName(page);
 	await page.evaluate((key) => localStorage.setItem(key, "{"), storageKey);
 	await page.reload();
+	await enterName(page);
 	await button(page, "Play").click();
 	await button(page, "Star 1: Ready").click();
 	const a = await saved(page);
@@ -213,4 +247,30 @@ test("browser Back, rapid clicks and a corrupt save", async ({ page }) => {
 		for (let i = 0; i < 10; i++) (b as HTMLButtonElement).click();
 	});
 	expect((await saved(page)).collectedStarIds).toEqual([1]);
+});
+
+test("asks for a name once per session and never defaults to Nila", async ({
+	page,
+	context,
+}) => {
+	await page.goto("/");
+	await expect(
+		page.getByRole("dialog", { name: "What is your name?" }),
+	).toBeVisible();
+	await expect(page.getByRole("textbox", { name: "Your name" })).toHaveValue(
+		"",
+	);
+	await enterName(page, "Ravi");
+	await expect(page.getByRole("heading", { level: 1 })).toContainText("Ravi's");
+	await page.reload();
+	await expect(
+		page.getByRole("dialog", { name: "What is your name?" }),
+	).toHaveCount(0);
+	await expect(page.getByRole("heading", { level: 1 })).toContainText("Ravi's");
+	const next = await context.newPage();
+	await next.goto("/");
+	await expect(
+		next.getByRole("dialog", { name: "What is your name?" }),
+	).toBeVisible();
+	await next.close();
 });

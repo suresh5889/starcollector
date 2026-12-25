@@ -59,6 +59,14 @@ test.beforeEach(async ({ page }) => {
 	await page.goto("/");
 });
 
+async function enterName(page: Page, name = "Maya") {
+	const prompt = page.getByRole("dialog", { name: "What is your name?" });
+	if (!(await prompt.isVisible())) return;
+	await page.getByRole("textbox", { name: "Your name" }).fill(name);
+	await page.getByRole("button", { name: "Let's play", exact: true }).click();
+	await expect(prompt).toBeHidden();
+}
+
 function state(page: Page) {
 	return page.evaluate(() => window.meter.state());
 }
@@ -83,8 +91,10 @@ test("each activation sounds once; cues follow the game transitions", async ({
 			).toEqual(pitches);
 		}
 	};
+	await enterName(page);
+	await page.evaluate(() => window.meter.notes.splice(0));
 	await press("Choose character");
-	await press("Safari Nila");
+	await press("Safari explorer");
 	await press("Done");
 	const opening = [60, 64, 67, 74, 67];
 	await press("Play", opening);
@@ -128,10 +138,12 @@ test("each activation sounds once; cues follow the game transitions", async ({
 test("mute persists; music resumes once, and never plays while hidden", async ({
 	page,
 }) => {
+	await enterName(page);
 	const toggle = page.getByRole("button", { name: "Mute sound" });
 	await toggle.press("Space");
 	await expect(toggle).toHaveAttribute("aria-pressed", "true");
 	await page.reload();
+	await enterName(page);
 	await expect(toggle).toHaveAttribute("aria-pressed", "true");
 	await page.getByRole("button", { name: "Play", exact: true }).press("Enter");
 	expect(await state(page)).toBe("idle");

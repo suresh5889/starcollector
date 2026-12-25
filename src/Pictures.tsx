@@ -52,18 +52,21 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 export function Explorer({
 	character,
 	pose,
+	playerName,
 }: {
 	character: Character;
 	pose: "wave" | "think" | "jump";
+	playerName: string;
 }) {
+	const who = playerName || "Explorer";
 	return (
 		<div className={`explorer ${pose}`}>
 			<Art
 				name={`${character}-${pose}`}
 				alt={
 					character === "nila"
-						? "Nila in sunny yellow"
-						: "Nila in purple with a hat"
+						? `${who} in sunny yellow`
+						: `${who} in purple with a hat`
 				}
 			/>
 		</div>

@@ -1,4 +1,5 @@
 import {
+	type FormEvent,
 	useEffect,
 	useLayoutEffect,
 	useReducer,
@@ -17,6 +18,13 @@ import {
 	storageKey,
 } from "./game";
 import { Art, Explorer, FlowerBed, Icon, Plant, Sparkles } from "./Pictures";
+import {
+	cleanPlayerName,
+	maxPlayerName,
+	possessive,
+	readPlayerName,
+	writePlayerName,
+} from "./player";
 import { useSound } from "./SoundControl";
 import "@fontsource/fredoka/latin-700.css";
 import "./style.css";
@@ -84,9 +92,14 @@ function App() {
 	const count = adventure?.collectedStarIds.length ?? 0;
 	const star = rewarded ?? count + 1;
 	const [unsaved, warn] = useState(false);
+	const [playerName, setPlayerName] = useState(readPlayerName);
+	const [draftName, setDraftName] = useState("");
 	const picker = useRef<HTMLDialogElement>(null);
 	const replay = useRef<HTMLDialogElement>(null);
+	const naming = useRef<HTMLDialogElement>(null);
+	const nameInput = useRef<HTMLInputElement>(null);
 	const main = useRef<HTMLElement>(null);
+	const readyName = cleanPlayerName(draftName);
 
 	useLayoutEffect(() => {
 		try {
@@ -97,12 +110,26 @@ function App() {
 	}, [save]);
 
 	useLayoutEffect(() => {
+		if (!playerName) {
+			naming.current?.showModal();
+			nameInput.current?.focus({ preventScroll: true });
+			return;
+		}
+		document.title = `${possessive(playerName)} Star Collector · Rainbow Garden`;
 		const focusTarget =
 			screen === "challenge" ? (rewarded ? ".prize h2" : ".question h2") : "h1";
 		main.current
 			?.querySelector<HTMLElement>(focusTarget)
 			?.focus({ preventScroll: true });
-	}, [rewarded, screen]);
+	}, [playerName, rewarded, screen]);
+
+	function keepName(event: FormEvent) {
+		event.preventDefault();
+		if (!readyName) return;
+		writePlayerName(readyName);
+		setPlayerName(readyName);
+		naming.current?.close();
+	}
 
 	// Keep browser/phone Back useful without leaving stale adventures in history.
 	useEffect(() => {
@@ -175,6 +202,7 @@ function App() {
 				<Explorer
 					character={characterId}
 					pose={success ? "jump" : screen === "challenge" ? "think" : "wave"}
+					playerName={playerName}
 				/>
 				{screen === "welcome" || end ? (
 					<>
@@ -185,11 +213,20 @@ function App() {
 							</>
 						)}
 						<div className="intro">
-							<h1 tabIndex={-1}>
-								<Art
-									name={end ? "celebrate" : "wordmark"}
-									alt={end ? "Great job, Nila!" : "Nila's Star Collector"}
-								/>
+							<h1 className="title-card" tabIndex={-1}>
+								{end ? (
+									<>
+										Great job,
+										<span>{playerName}!</span>
+									</>
+								) : playerName ? (
+									<>
+										<span>{possessive(playerName)}</span>
+										Star Collector
+									</>
+								) : (
+									"Star Collector"
+								)}
 							</h1>
 							{end && (
 								<div className="five">
@@ -266,6 +303,29 @@ function App() {
 					</>
 				)}
 			</main>
+			<dialog
+				ref={naming}
+				className="name-prompt"
+				aria-labelledby="ask-name"
+				onCancel={(event) => event.preventDefault()}
+			>
+				<h2 id="ask-name">What is your name?</h2>
+				<form onSubmit={keepName}>
+					<label htmlFor="player-name">Your name</label>
+					<input
+						ref={nameInput}
+						id="player-name"
+						name="player-name"
+						autoComplete="nickname"
+						maxLength={maxPlayerName}
+						value={draftName}
+						onChange={(event) => setDraftName(event.target.value)}
+					/>
+					<button className="primary" type="submit" disabled={!readyName}>
+						Let&apos;s play
+					</button>
+				</form>
+			</dialog>
 			<dialog ref={picker} aria-labelledby="choose">
 				<div className="dialog-title">
 					<h2 id="choose">Choose character</h2>
@@ -281,7 +341,7 @@ function App() {
 						>
 							<Art name={`${id}-wave`} />
 							{characterId === id && <Icon name="check" />}
-							{id === "nila" ? "Sunny Nila" : "Safari Nila"}
+							{id === "nila" ? "Sunny explorer" : "Safari explorer"}
 						</button>
 					))}
 				</div>

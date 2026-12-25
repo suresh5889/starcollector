@@ -12,6 +12,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Open `http://127.0.0.1:8000` and return using the same address and browser profile. No accounts, ads, analytics, backend or remote assets.
 
+On the first visit in a browser tab, the game asks for the player's name and keeps it in `sessionStorage` under `star-collector:player-name` until that tab session ends. Reloading the same tab keeps the name; a new tab or window asks again. The name is not written to the permanent local save, and the game never falls back to Nila as the player.
+
 Choose an explorer, press **Play**, then follow the one **Ready** star. Tap pictures in counting puzzles to mark the order you counted them. A wrong answer gives a hint and unlimited retries. Each correct answer grows one flower; press **Continue** after each star. **My garden** shows your flowers and buds. After the fifth star, confirm **Play again** for a new draw, or cancel to keep the garden. Buttons work with touch, mouse, Tab, Enter and Space. System reduced-motion settings are respected.
 
 Sound stays off until the first button press, then a short original loop plays. Every button makes a soft click. Wrong answers, stars, the finish and a new adventure each have their own cue. The speaker button mutes everything and remembers that choice under `nila-star-collector:muted`. Audio pauses when the page is hidden.
