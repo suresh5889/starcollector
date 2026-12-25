@@ -2,7 +2,7 @@
 
 ## Play
 
-Extract the ZIP first. Open **`dist/index.html`** in a current desktop browser. It is the whole game, including illustrations, fonts, styles and scripts. No installation or internet connection is needed. The `index.html` at the project root is the development entry point, not the portable game.
+Extract the ZIP first. Open **`dist/index.html`** in a current desktop browser. It is the whole game, including illustrations, fonts, styles and scripts. No installation or internet connection is needed. The `index.html` at the project root is the same built game, published for GitHub Pages. Local development uses `dev.html`.
 
 For reliable saving, or if your browser or file viewer restricts local HTML, serve `dist` on localhost. For example, from the extracted folder:
 
@@ -32,7 +32,7 @@ In a second terminal:
 ```sh
 npm test                 # Vitest: draws, retries, validation, awards and replay
 npm run lint             # Biome formatting and lint checks
-npm run build            # type-check, then regenerate dist/index.html
+npm run build            # type-check, then regenerate dist/index.html and the Pages root index.html
 npx playwright install chromium
 npm run test:browser     # tests the production build on a temporary local port
 npm run preview          # optional: try the build in a browser
