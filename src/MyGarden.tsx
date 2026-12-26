@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+	type KeyboardEvent,
+	type ReactNode,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import {
 	BloomArt,
 	DecorationArt,
@@ -102,6 +109,8 @@ export function MyGarden({
 	const [pickerPlot, setPickerPlot] = useState<string | null>(null);
 	const [sparklePlot, setSparklePlot] = useState<string | null>(null);
 	const decorateClose = useRef<HTMLButtonElement>(null);
+	const decorateButton = useRef<HTMLButtonElement>(null);
+	const decorateDialog = useRef<HTMLDialogElement>(null);
 	const patch = activePatch(garden);
 	const patchIndex = garden.patches.findIndex((entry) => entry.id === patch.id);
 	const unlocked = unlockedDecorations(garden.stars);
@@ -113,9 +122,18 @@ export function MyGarden({
 		() => (selected ? seedLabels[selected] : ""),
 		[selected],
 	);
+	const visibleHint =
+		seeds === 0 && notice !== "You have no seeds yet. Play to earn one!"
+			? instruction
+			: notice || instruction;
 
 	useEffect(() => {
-		if (decorating) decorateClose.current?.focus();
+		if (decorating) {
+			decorateDialog.current?.showModal();
+			decorateClose.current?.focus();
+			return;
+		}
+		if (decorateDialog.current?.open) decorateDialog.current.close();
 	}, [decorating]);
 
 	useEffect(() => {
@@ -127,6 +145,45 @@ export function MyGarden({
 		const timer = window.setTimeout(() => setSparklePlot(null), 900);
 		return () => window.clearTimeout(timer);
 	}, [sparklePlot]);
+
+	const patchId = patch.id;
+	useEffect(() => {
+		if (!patchId) return;
+		setPickerPlot(null);
+		setSelected(null);
+	}, [patchId]);
+
+	function closeDecorate() {
+		setDecorating(false);
+		decorateButton.current?.focus();
+	}
+
+	function trapDecorateTab(event: KeyboardEvent<HTMLDialogElement>) {
+		if (event.key !== "Tab") return;
+		const dialog = event.currentTarget;
+		const focusable = [
+			...dialog.querySelectorAll<HTMLElement>(
+				"button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+			),
+		];
+		if (focusable.length === 0) {
+			event.preventDefault();
+			dialog.focus();
+			return;
+		}
+		const first = focusable[0];
+		const last = focusable[focusable.length - 1];
+		const active = document.activeElement;
+		if (event.shiftKey && (active === first || !dialog.contains(active))) {
+			event.preventDefault();
+			last.focus();
+			return;
+		}
+		if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+			event.preventDefault();
+			first.focus();
+		}
+	}
 
 	function chooseSeed(species: SeedType) {
 		if (garden.seeds[species] < 1) return;
@@ -338,11 +395,17 @@ export function MyGarden({
 					)}
 				</div>
 				<p className="garden-hint" role="status">
-					{instruction}
+					{visibleHint}
 					{selectedLabel ? ` ${selectedLabel} is ready.` : ""}
 				</p>
+				{seeds === 0 && (
+					<button type="button" className="primary" onClick={onPlay}>
+						Play to earn a seed
+					</button>
+				)}
 				<div className="garden-actions living-actions">
 					<button
+						ref={decorateButton}
 						type="button"
 						className="decorate-btn"
 						onClick={() => setDecorating(true)}
@@ -360,57 +423,56 @@ export function MyGarden({
 					</button>
 				</div>
 			</div>
-			<p className="sr-only" aria-live="polite">
-				{notice}
-			</p>
-			{decorating && (
-				<div
-					className="decorate-prompt"
-					role="dialog"
-					aria-modal="true"
-					aria-labelledby="decorate-title"
-				>
-					<h2 id="decorate-title">Decorate</h2>
-					<div className="decor-list">
-						{decorationIds.map((id) => {
-							const open = unlocked.includes(id);
-							const active = patch.decorations.includes(id);
-							const more = starsUntilUnlock(garden.stars, id);
-							return (
-								<button
-									key={id}
-									type="button"
-									className={`decor-card${active ? " active" : ""}`}
-									aria-pressed={open ? active : undefined}
-									disabled={!open}
-									onClick={() => onToggleDecoration(id)}
-								>
-									<DecorationArt id={id} />
-									<b>{decorationLabels[id]}</b>
-									<small>
-										{open
-											? active
-												? "On"
-												: "Off"
-											: `${more} more ${more === 1 ? "star" : "stars"}`}
-									</small>
-									{!open && (
-										<span>Unlocks at {decorationUnlocks[id]} stars</span>
-									)}
-								</button>
-							);
-						})}
-					</div>
-					<button
-						ref={decorateClose}
-						type="button"
-						className="primary"
-						onClick={() => setDecorating(false)}
-					>
-						Close
-					</button>
+			<dialog
+				ref={decorateDialog}
+				className="decorate-prompt"
+				aria-labelledby="decorate-title"
+				tabIndex={-1}
+				onKeyDown={trapDecorateTab}
+				onCancel={(event) => {
+					event.preventDefault();
+					closeDecorate();
+				}}
+				onClose={closeDecorate}
+			>
+				<h2 id="decorate-title">Decorate</h2>
+				<div className="decor-list">
+					{decorationIds.map((id) => {
+						const open = unlocked.includes(id);
+						const active = patch.decorations.includes(id);
+						const more = starsUntilUnlock(garden.stars, id);
+						return (
+							<button
+								key={id}
+								type="button"
+								className={`decor-card${active ? " active" : ""}`}
+								aria-pressed={open ? active : undefined}
+								disabled={!open}
+								onClick={() => onToggleDecoration(id)}
+							>
+								<DecorationArt id={id} />
+								<b>{decorationLabels[id]}</b>
+								<small>
+									{open
+										? active
+											? "On"
+											: "Off"
+										: `${more} more ${more === 1 ? "star" : "stars"}`}
+								</small>
+								{!open && <span>Unlocks at {decorationUnlocks[id]} stars</span>}
+							</button>
+						);
+					})}
 				</div>
-			)}
+				<button
+					ref={decorateClose}
+					type="button"
+					className="primary"
+					onClick={closeDecorate}
+				>
+					Close
+				</button>
+			</dialog>
 		</div>
 	);
 }

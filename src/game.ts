@@ -336,16 +336,23 @@ function readAdventure(
 			!q.options.every((o) => a.optionOrder.includes(o))
 		)
 			return null;
-		if (!legacyMixed && world !== "rainbow" && q.subject !== world) return null;
+		if (
+			!legacyMixed &&
+			world !== "rainbow" &&
+			q.subject !== world &&
+			!(q.id === "HW12" && world === "logic")
+		)
+			return null;
 		seen.add(q.id);
 		coveredCategories.add(q.category);
 		coveredSubjects.add(q.subject);
+		if (q.id === "HW12") coveredSubjects.add("logic");
 	}
 	if (legacyMixed && coveredCategories.size !== categories.length) return null;
 	if (
 		!legacyMixed &&
 		world === "rainbow" &&
-		(coveredSubjects.size !== subjects.length ||
+		(coveredSubjects.size < subjects.length ||
 			subjects.some((subject) => !coveredSubjects.has(subject)))
 	)
 		return null;

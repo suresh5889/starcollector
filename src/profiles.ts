@@ -406,6 +406,103 @@ export function persistProfileStore(
 	return merged;
 }
 
+export const resultsTombstoneKey = "star-collector:results-tombstones";
+export const resultsLockKey = "star-collector:results-lock";
+
+type ResultTombstones = {
+	resultIds: string[];
+	profileIds: string[];
+};
+
+function asIdList(value: unknown): string[] {
+	if (!Array.isArray(value)) return [];
+	return [
+		...new Set(
+			value.filter(
+				(id): id is string => typeof id === "string" && Boolean(id.trim()),
+			),
+		),
+	];
+}
+
+export function readResultTombstones(): ResultTombstones {
+	try {
+		const raw = localStorage.getItem(resultsTombstoneKey);
+		if (!raw) return { resultIds: [], profileIds: [] };
+		const data = JSON.parse(raw) as Partial<ResultTombstones>;
+		return {
+			resultIds: asIdList(data.resultIds),
+			profileIds: asIdList(data.profileIds),
+		};
+	} catch {
+		return { resultIds: [], profileIds: [] };
+	}
+}
+
+function writeResultTombstones(next: ResultTombstones): void {
+	localStorage.setItem(resultsTombstoneKey, JSON.stringify(next));
+}
+
+export function mergeResults(
+	incoming: Result[],
+	stored: Result[],
+	tombstones: ResultTombstones = { resultIds: [], profileIds: [] },
+): Result[] {
+	const deletedResults = new Set(tombstones.resultIds);
+	const deletedProfiles = new Set(tombstones.profileIds);
+	const byId = new Map<string, Result>();
+	for (const result of [...stored, ...incoming]) {
+		if (deletedResults.has(result.id) || deletedProfiles.has(result.profileId))
+			continue;
+		const previous = byId.get(result.id);
+		if (!previous || result.finishedAt >= previous.finishedAt)
+			byId.set(result.id, result);
+	}
+	return [...byId.values()];
+}
+
+function sameResultIds(left: Result[], right: Result[]): boolean {
+	if (left.length !== right.length) return false;
+	const ids = new Set(left.map((result) => result.id));
+	return right.every((result) => ids.has(result.id));
+}
+
+function withResultsLock<T>(work: () => T): T {
+	const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+	const started = Date.now();
+	let locked = false;
+	while (Date.now() - started < 400) {
+		try {
+			const current = localStorage.getItem(resultsLockKey);
+			if (!current) {
+				localStorage.setItem(resultsLockKey, token);
+				if (localStorage.getItem(resultsLockKey) === token) {
+					locked = true;
+					break;
+				}
+			}
+		} catch {
+			break;
+		}
+		const waitUntil = Date.now() + 5;
+		while (Date.now() < waitUntil) {
+			/* serialize concurrent tab writes */
+		}
+	}
+	try {
+		return work();
+	} finally {
+		if (locked) {
+			try {
+				if (localStorage.getItem(resultsLockKey) === token)
+					localStorage.removeItem(resultsLockKey);
+			} catch {
+				/* The next writer can overwrite a stale lock. */
+			}
+		}
+	}
+}
+
 export function readResults(): Result[] {
 	try {
 		return restoreResults(localStorage.getItem(resultsKey));
@@ -416,6 +513,48 @@ export function readResults(): Result[] {
 
 export function writeResults(results: Result[]): void {
 	localStorage.setItem(resultsKey, JSON.stringify(results));
+}
+
+export function persistResults(
+	incoming: Result[],
+	options?: {
+		deletedProfileIds?: readonly string[];
+		deletedResultIds?: readonly string[];
+	},
+): Result[] {
+	return withResultsLock(() => {
+		if (
+			options?.deletedProfileIds?.length ||
+			options?.deletedResultIds?.length
+		) {
+			const current = readResultTombstones();
+			writeResultTombstones({
+				resultIds: [
+					...new Set([
+						...current.resultIds,
+						...(options.deletedResultIds ?? []),
+					]),
+				],
+				profileIds: [
+					...new Set([
+						...current.profileIds,
+						...(options.deletedProfileIds ?? []),
+					]),
+				],
+			});
+		}
+		let nextIncoming = incoming;
+		let merged = incoming;
+		for (let attempt = 0; attempt < 8; attempt++) {
+			const stored = readResults();
+			merged = mergeResults(nextIncoming, stored, readResultTombstones());
+			writeResults(merged);
+			const verified = readResults();
+			if (sameResultIds(verified, merged)) return verified;
+			nextIncoming = mergeResults(merged, verified, readResultTombstones());
+		}
+		return merged;
+	});
 }
 
 export function readCurrentProfileId(): string {

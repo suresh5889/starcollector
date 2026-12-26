@@ -265,6 +265,7 @@ test("decoration unlocks can be toggled and a full patch can grow", async ({
 	);
 	await button(page, "My garden").click();
 	await expect(page.locator(".living-scene")).toHaveCount(1);
+	await expect(page.locator(".garden-decor .birdhouse")).toHaveCount(0);
 	await button(page, "Decorate").click();
 	const butterfly = page
 		.locator(".decor-card")

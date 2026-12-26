@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
+import { BloomArt, SeedFlower } from "./GardenArt";
 import { type Adventure, remainingQuestionMs } from "./game";
 import { type SeedType, seedLabels } from "./garden";
-import { Art, Icon, Picture, Plant, Sparkles } from "./Pictures";
+import {
+	Art,
+	ColourSwatch,
+	Icon,
+	isColourName,
+	Picture,
+	Sparkles,
+} from "./Pictures";
 import { bank, type Question, timedMode } from "./questions";
 import {
 	readReadAloud,
@@ -131,16 +139,26 @@ export function Challenge({
 		"Pentagon",
 		"Hexagon",
 	]);
-	const text = q.options.every((option) => !pictured.has(option));
+	const colours = q.options.every((option) => isColourName(option));
+	const text = !colours && q.options.every((option) => !pictured.has(option));
 	const words = text && q.options.some((option) => /[A-Za-z]/.test(option));
 	return (
 		<div className="puzzle">
 			{rewarded ? (
-				<div className="prize">
+				<div className="prize cream">
 					<Sparkles />
 					<div className="reward">
 						<Art name="star" />
-						<Plant star={rewarded} />
+						{earnedSeed ? (
+							<span
+								className="seed-prize"
+								role="img"
+								aria-label={`${seedLabels[earnedSeed]} seed`}
+							>
+								<SeedFlower species={earnedSeed} />
+								<BloomArt species={earnedSeed} />
+							</span>
+						) : null}
 					</div>
 					<h2 tabIndex={-1}>Wonderful!</h2>
 					{earnedSeed && (
@@ -153,7 +171,7 @@ export function Challenge({
 					</button>
 				</div>
 			) : missed ? (
-				<div className="prize miss">
+				<div className="prize miss cream">
 					<h2 tabIndex={-1}>
 						{wrong === "timeout" ? "Time is up!" : "Nice try!"}
 					</h2>
@@ -199,7 +217,9 @@ export function Challenge({
 						<h2 tabIndex={-1}>{q.prompt}</h2>
 						<Stimulus q={q} />
 					</div>
-					<div className={`choices ${words ? "words" : ""}`}>
+					<div
+						className={`choices ${words ? "words" : ""}${colours ? " colours" : ""}`}
+					>
 						{assignment.optionOrder.map((option) => (
 							<button
 								key={option}
@@ -209,7 +229,13 @@ export function Challenge({
 								disabled={closed}
 								onClick={() => answer(option)}
 							>
-								{text ? option : <Picture label={option} />}
+								{colours ? (
+									<ColourSwatch name={option} />
+								) : text ? (
+									option
+								) : (
+									<Picture label={option} />
+								)}
 							</button>
 						))}
 					</div>

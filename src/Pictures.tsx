@@ -161,6 +161,37 @@ const pictures: Record<string, string> = {
 	"Yellow sun": "sun",
 };
 
+export const colourNames = [
+	"Red",
+	"Blue",
+	"Yellow",
+	"Pink",
+	"Purple",
+	"Green",
+	"Orange",
+	"Black",
+	"White",
+	"Brown",
+	"Grey",
+	"Gray",
+	"Violet",
+	"Cyan",
+	"Magenta",
+] as const;
+
+export function isColourName(label: string): boolean {
+	return (colourNames as readonly string[]).includes(label);
+}
+
+export function ColourSwatch({ name }: { name: string }) {
+	return (
+		<span className="colour-choice">
+			<span className={`shape ${name}`} />
+			<span className="colour-name">{name}</span>
+		</span>
+	);
+}
+
 export function Picture({ label }: { label: string }) {
 	if (
 		[
@@ -171,9 +202,7 @@ export function Picture({ label }: { label: string }) {
 			"Oval",
 			"Pentagon",
 			"Hexagon",
-			"Red",
-			"Blue",
-			"Yellow",
+			...colourNames,
 		].includes(label)
 	)
 		return <span className={`shape ${label}`} />;

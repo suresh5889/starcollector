@@ -49,16 +49,18 @@ import {
 	type Profile,
 	type ProfileStore,
 	persistProfileStore,
+	persistResults,
+	profilesKey,
 	type Result,
 	readCurrentProfileId,
 	readLegacySave,
 	readProfileStore,
 	readResults,
 	recordFinishedGame,
+	resultsKey,
 	topCount,
 	topResults,
 	writeCurrentProfileId,
-	writeResults,
 } from "./profiles";
 import {
 	type Mode,
@@ -395,7 +397,7 @@ function App() {
 				adventure.world ?? "rainbow",
 			).results;
 			try {
-				writeResults(nextResults);
+				return persistResults(nextResults);
 			} catch {
 				warn(true);
 			}
@@ -525,7 +527,7 @@ function App() {
 					store.profiles.map((profile) => profile.id),
 				),
 			);
-			writeResults(next.results);
+			persistResults(next.results, { deletedProfileIds: [deletedId] });
 		} catch {
 			warn(true);
 			setStore(next.store);
@@ -559,10 +561,36 @@ function App() {
 			return;
 		}
 		if (!history.state?.playing) history.pushState({ playing: true }, "");
-		const back = () => send({ type: "back" });
+		const back = () => {
+			const decorate = document.querySelector<HTMLDialogElement>(
+				"dialog.decorate-prompt[open]",
+			);
+			if (decorate) {
+				decorate.close();
+				history.pushState({ playing: true }, "");
+				return;
+			}
+			send({ type: "back" });
+		};
 		window.addEventListener("popstate", back);
 		return () => window.removeEventListener("popstate", back);
 	}, [screen]);
+
+	useEffect(() => {
+		const refresh = (event: StorageEvent) => {
+			if (event.key && event.key !== resultsKey && event.key !== profilesKey)
+				return;
+			try {
+				if (!event.key || event.key === resultsKey) setResults(readResults());
+				if (!event.key || event.key === profilesKey)
+					setStore(readProfileStore());
+			} catch {
+				warn(true);
+			}
+		};
+		window.addEventListener("storage", refresh);
+		return () => window.removeEventListener("storage", refresh);
+	}, []);
 
 	function rememberShown(nextMode: Mode, questionIds: string[]) {
 		if (!currentId) return;
@@ -811,6 +839,7 @@ function App() {
 						mode={mode}
 						gardenStars={garden?.stars ?? 0}
 						continueWorld={unfinished ? (adventure?.world ?? "rainbow") : null}
+						continueMode={unfinished ? (adventure?.mode ?? mode) : null}
 						onHome={() => send({ type: "home" })}
 						onGarden={() => send({ type: "flowers" })}
 						onMode={persistDifficulty}
@@ -878,7 +907,9 @@ function App() {
 								"Garden decorations updated.",
 							)
 						}
-						onNeedSeed={() => setGardenNotice("Choose a seed.")}
+						onNeedSeed={() =>
+							setGardenNotice("You have no seeds yet. Play to earn one!")
+						}
 					/>
 				) : screen === "welcome" || end ? (
 					<>
@@ -946,7 +977,8 @@ function App() {
 											className="primary"
 											onClick={() => send({ type: "resume" })}
 										>
-											<Icon name="play" /> Continue {worldName}
+											<Icon name="play" /> Continue {worldName} ·{" "}
+											{modeLabels[adventure?.mode ?? mode].title}
 										</button>
 										<button
 											type="button"
@@ -1008,8 +1040,8 @@ function App() {
 							<div className="badge">
 								<Art name="star" />
 								{screen === "challenge"
-									? `Star ${star} of 5`
-									: `${count} / 5 stars`}
+									? `${modeLabels[adventure?.mode ?? mode].title} · Star ${star} of 5`
+									: `${modeLabels[adventure?.mode ?? mode].title} · ${count} / 5 stars`}
 							</div>
 						</header>
 						{screen === "garden" && (
@@ -1210,8 +1242,9 @@ function App() {
 				</fieldset>
 				{ranked.length === 0 ? (
 					<p>
-						Finish a {modeLabels[boardMode].title}{" "}
-						{worldLabels[boardWorld].name} game to record a score.
+						Complete {modeLabels[boardMode].title === "Easy" ? "an" : "a"}{" "}
+						{modeLabels[boardMode].title} {worldLabels[boardWorld].name} to
+						record a score.
 					</p>
 				) : (
 					<ol className="scoreboard">

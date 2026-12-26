@@ -187,8 +187,8 @@ export function gardenInstruction(
 	const empty = patch.plots.some((plot) => plot.stage === "empty");
 	const sprouts = patch.plots.some((plot) => plot.stage === "sprout");
 	const blooms = patch.plots.some((plot) => plot.stage === "bloomed");
-	if (seedTotal(garden) === 0 && !sprouts && !blooms)
-		return "Play & earn seeds.";
+	if (seedTotal(garden) === 0 && empty)
+		return "You have no seeds yet. Play to earn one!";
 	if (selected && empty) return "Tap a spot to plant a seed!";
 	if (!selected && seedTotal(garden) > 0 && empty)
 		return "Tap a spot to plant a seed!";

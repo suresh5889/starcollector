@@ -89,7 +89,7 @@ export function classifySubject(question: RawQuestion): Subject {
 		return "shapes";
 	}
 	if (
-		/which word begins|which word ends|begins with|ends with|opposite of|vowel|plural|rhymes|palindrome|same backwards|synonym|antonym|syllable|compound word|spelled correctly|homophone|prefix|suffix|past tense|adjective|conjunction/.test(
+		/which word begins|which word ends|begins with|ends with|opposite of|vowel|plural|rhymes|palindrome|same backwards|synonym|antonym|syllable|compound word|spelled correctly|homophone|prefix|suffix|past tense|adjective|conjunction|silent letter/.test(
 			prompt,
 		)
 	)
@@ -831,10 +831,10 @@ const rawQuestions: RawQuestion[] = [
 		id: "ES15",
 		mode: "easy",
 		category: "shape",
-		prompt: "Which shape is not a circle?",
+		prompt: "Which shape has four equal sides?",
 		options: ["Square", "Circle", "Oval"],
 		correct: "Square",
-		hint: "Look for straight sides.",
+		hint: "Look for four matching straight sides.",
 	},
 	{
 		id: "ES16",
@@ -1307,19 +1307,19 @@ const rawQuestions: RawQuestion[] = [
 		id: "MC01",
 		mode: "medium",
 		category: "colour",
-		prompt: "Which flower is not blue?",
+		prompt: "Which flower is pink?",
 		options: ["Pink flower", "Blue flower", "Yellow flower"],
 		correct: "Pink flower",
-		hint: "Look for the flower that is not blue.",
+		hint: "Look for the pink flower.",
 	},
 	{
 		id: "MC02",
 		mode: "medium",
 		category: "colour",
-		prompt: "Which butterfly is not pink?",
+		prompt: "Which butterfly is green?",
 		options: ["Green butterfly", "Pink butterfly", "Blue butterfly"],
 		correct: "Green butterfly",
-		hint: "Look for the butterfly that is not pink.",
+		hint: "Look for the green butterfly.",
 	},
 	{
 		id: "MC03",
@@ -1433,10 +1433,10 @@ const rawQuestions: RawQuestion[] = [
 		id: "MC15",
 		mode: "medium",
 		category: "colour",
-		prompt: "Which sun is not yellow?",
+		prompt: "Which sun is blue?",
 		options: ["Blue sun", "Yellow sun", "Pink sun"],
 		correct: "Blue sun",
-		hint: "Look for the sun that is not yellow.",
+		hint: "Look for the blue sun.",
 	},
 	{
 		id: "MC16",
@@ -1694,10 +1694,10 @@ const rawQuestions: RawQuestion[] = [
 		id: "MS22",
 		mode: "medium",
 		category: "shape",
-		prompt: "Which shape is not round?",
+		prompt: "Which shape has four straight sides?",
 		options: ["Rectangle", "Circle", "Oval"],
 		correct: "Rectangle",
-		hint: "Look for straight sides.",
+		hint: "Look for four straight sides.",
 	},
 	{
 		id: "MN01",
@@ -2756,7 +2756,7 @@ const rawQuestions: RawQuestion[] = [
 		id: "HN17",
 		mode: "hard",
 		category: "counting",
-		prompt: "What is the place value of 5 in 352?",
+		prompt: "Which place is the digit 5 in, in 352?",
 		options: ["Tens", "Ones", "Hundreds"],
 		correct: "Tens",
 		hint: "Read hundreds, tens, then ones.",
