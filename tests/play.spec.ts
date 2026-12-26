@@ -187,7 +187,7 @@ for (const [width, height] of [
 					await tap("My garden");
 					await expect(page.locator(".seed-badge")).toContainText("4 seeds");
 					await expect(
-						page.locator(".garden-badges .badge").nth(1),
+						page.locator(".garden-badges .star-badge"),
 					).toContainText("3 stars");
 					await expect(page.locator(".plot.empty")).toHaveCount(8);
 					await tap("Home");
@@ -204,13 +204,13 @@ for (const [width, height] of [
 			await checkLayout(page);
 			await tap("My garden");
 			await expect(page.locator(".seed-badge")).toContainText("6 seeds");
-			await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
+			await expect(page.locator(".garden-badges .star-badge")).toContainText(
 				"5 stars",
 			);
 			await tap("Home");
 			await tap("My garden");
 			await expect(page.locator(".seed-badge")).toContainText("6 seeds");
-			await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
+			await expect(page.locator(".garden-badges .star-badge")).toContainText(
 				"5 stars",
 			);
 			await tap("Home");
@@ -227,7 +227,7 @@ for (const [width, height] of [
 			await tap("Home");
 			await tap("My garden");
 			await expect(page.locator(".seed-badge")).toContainText("6 seeds");
-			await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
+			await expect(page.locator(".garden-badges .star-badge")).toContainText(
 				"5 stars",
 			);
 			await expect(page.getByAltText("Maya in sunny yellow")).toBeVisible();

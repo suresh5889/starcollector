@@ -4,7 +4,8 @@ import {
 	DecorationArt,
 	SeedFlower,
 	SeedPouch,
-	WateringCan,
+	SoilBed,
+	SproutArt,
 } from "./GardenArt";
 import type { Character } from "./game";
 import {
@@ -26,7 +27,7 @@ import {
 	starsUntilUnlock,
 	unlockedDecorations,
 } from "./garden";
-import { Art, Explorer, Icon } from "./Pictures";
+import { Art, Icon } from "./Pictures";
 import { possessive } from "./player";
 
 function PlotFace({ plot }: { plot: Plot }) {
@@ -39,13 +40,21 @@ function PlotFace({ plot }: { plot: Plot }) {
 	if (plot.stage === "sprout")
 		return (
 			<>
-				<Art name="sprout" alt="" />
+				<SproutArt />
 				<span className="plot-water" aria-hidden="true">
 					💧
 				</span>
 			</>
 		);
 	return <BloomArt species={plot.species} />;
+}
+
+function gardenLook(character: Character, playerName: string) {
+	const who = playerName || "Explorer";
+	if (character === "rio") return `${who} in blue overalls watering the garden`;
+	if (character === "violet")
+		return `${who} in purple with a hat watering the garden`;
+	return `${who} in sunny yellow watering the garden`;
 }
 
 type Props = {
@@ -177,13 +186,19 @@ export function MyGarden({
 						<span aria-hidden="true">★</span>
 					</p>
 					<h1 className="garden-wood" tabIndex={-1}>
+						<span className="garden-wood-flower left" aria-hidden="true" />
 						My Garden
+						<span className="garden-wood-flower right" aria-hidden="true" />
 					</h1>
 					<p className="garden-welcome">
 						{playerName ? `${possessive(playerName)} garden` : "My garden"}
 					</p>
 				</div>
 				<div className="garden-badges">
+					<div className="badge star-badge">
+						<Art name="star" />
+						{garden.stars} {garden.stars === 1 ? "star" : "stars"}
+					</div>
 					<button
 						type="button"
 						className="badge seed-badge"
@@ -197,10 +212,6 @@ export function MyGarden({
 						<SeedPouch />
 						{seeds} {seeds === 1 ? "seed" : "seeds"}
 					</button>
-					<div className="badge">
-						<Art name="star" />
-						{garden.stars} {garden.stars === 1 ? "star" : "stars"}
-					</div>
 				</div>
 			</header>
 			{garden.patches.length > 1 && (
@@ -234,14 +245,12 @@ export function MyGarden({
 			)}
 			<div className="living-scene">
 				<div className={`garden-explorer ${happy ? "happy" : ""}`}>
-					<Explorer
-						character={character}
-						pose={happy ? "jump" : "wave"}
-						playerName={playerName}
-					/>
-					<span className="watering-can" aria-hidden="true">
-						<WateringCan pouring={happy} />
-					</span>
+					<div className="explorer garden-pose">
+						<Art
+							name={`${character}-garden`}
+							alt={gardenLook(character, playerName)}
+						/>
+					</div>
 				</div>
 				<div className="plot-anchors">
 					{patch.plots.map((plot, index) => (
@@ -252,7 +261,7 @@ export function MyGarden({
 							aria-label={plotLabel(plot, index)}
 							onClick={() => tapPlot(plot)}
 						>
-							<span className="plot-soil" />
+							<SoilBed />
 							<PlotFace plot={plot} />
 						</button>
 					))}

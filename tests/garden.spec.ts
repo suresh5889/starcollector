@@ -97,7 +97,7 @@ test("new player can open an empty garden, earn a seed, plant and water", async 
 	if (await gift.isVisible()) await gift.click();
 	await expect(page.locator(".plot")).toHaveCount(8);
 	await expect(page.locator(".seed-badge")).toContainText("1 seed");
-	await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
+	await expect(page.locator(".garden-badges .star-badge")).toContainText(
 		"0 stars",
 	);
 	await expect(button(page, "Play & earn seeds")).toBeVisible();
@@ -186,7 +186,7 @@ test("two profiles keep separate gardens across a switch", async ({ page }) => {
 	await expect(
 		page.getByRole("button", { name: "Plot 1, Rose" }),
 	).toBeVisible();
-	await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
+	await expect(page.locator(".garden-badges .star-badge")).toContainText(
 		"1 star",
 	);
 });
@@ -239,7 +239,7 @@ test("legacy garden stars migrate into blooms without granting seeds", async ({
 	await page.reload();
 	await enterName(page);
 	await button(page, "My garden").click();
-	await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
+	await expect(page.locator(".garden-badges .star-badge")).toContainText(
 		"3 stars",
 	);
 	await expect(page.locator(".seed-badge")).toContainText("0 seeds");
@@ -248,7 +248,7 @@ test("legacy garden stars migrate into blooms without granting seeds", async ({
 	await enterName(page);
 	await button(page, "My garden").click();
 	await expect(page.locator(".plot.bloomed")).toHaveCount(3);
-	await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
+	await expect(page.locator(".garden-badges .star-badge")).toContainText(
 		"3 stars",
 	);
 });
