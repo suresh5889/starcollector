@@ -82,7 +82,9 @@ test("shown questions are not redrawn until a subject pool is exhausted", () => 
 		let last: Adventure | null = null;
 		const seen = new Set<string>();
 		const draws = Math.min(
-			...subjects.map((subject) => subjectPool(mode, subject).length),
+			...subjects.map((subject) =>
+				Math.floor(subjectPool(mode, subject).length / 2),
+			),
 		);
 		for (let i = 0; i < draws; i++) {
 			const next = createAdventure(last, mode, shown, "rainbow");
@@ -111,10 +113,14 @@ test("each draw covers all categories and at least one new question", () => {
 			const next: Adventure = createAdventure(last, mode);
 			const ids = next.assignments.map((a) => a.questionId);
 			expect(next.mode).toBe(mode);
-			expect(new Set(ids).size).toBe(5);
+			expect(new Set(ids).size).toBe(stars.length);
 			expect(new Set(ids.map((id) => bank.get(id)?.subject))).toEqual(
 				new Set(subjects),
 			);
+			for (const subject of subjects)
+				expect(
+					ids.filter((id) => bank.get(id)?.subject === subject),
+				).toHaveLength(2);
 			expect(ids.every((id) => bank.get(id)?.mode === mode)).toBe(true);
 			expect(
 				ids.some((id) => !last?.assignments.some((a) => a.questionId === id)),
@@ -221,7 +227,7 @@ test("completion time stops when the last star is resolved", () => {
 			star,
 			option: bank.get(questionId)?.correct as string,
 		});
-		if (star < 5) state = reduce(state, { type: "continue" });
+		if (star < stars.length) state = reduce(state, { type: "continue" });
 	}
 	const finishedAt = state.save.adventure?.finishedAt;
 	expect(finishedAt).toEqual(expect.any(Number));
@@ -307,7 +313,7 @@ test("rewards are atomic, persist before Continue and cannot be collected twice"
 		expect(won.save.adventure?.collectedStarIds).toEqual(stars.slice(0, star));
 		expect(reduce(won, action)).toBe(won);
 		state = reduce(won, { type: "continue" });
-		expect(state.screen).toBe(star === 5 ? "complete" : "garden");
+		expect(state.screen).toBe(star === stars.length ? "complete" : "garden");
 		expect(reduce(state, { type: "open", star })).toBe(state);
 		const reload: State = {
 			screen: "welcome",
@@ -332,7 +338,7 @@ test("invalid saves recover safely, even when nested fields are malformed", () =
 	const save = { ...fresh, characterId: "violet", adventure: a };
 	const noShapes = questions
 		.filter((q) => q.mode === "easy" && q.category !== "shape")
-		.slice(0, 5)
+		.slice(0, stars.length)
 		.map((q, i) => ({
 			questionId: q.id,
 			optionOrder: q.options,
@@ -340,7 +346,7 @@ test("invalid saves recover safely, even when nested fields are malformed", () =
 		}));
 	const mathsOnly = questions
 		.filter((q) => q.mode === "easy" && q.subject === "maths")
-		.slice(0, 5)
+		.slice(0, stars.length)
 		.map((q, i) => ({
 			questionId: q.id,
 			optionOrder: q.options,
@@ -349,6 +355,7 @@ test("invalid saves recover safely, even when nested fields are malformed", () =
 	for (const patch of [
 		{ assignments: noShapes, world: undefined, legacyMixed: true },
 		{ assignments: mathsOnly, world: "rainbow" },
+		{ assignments: a.assignments.slice(0, 5) },
 		{ collectedStarIds: [1, 1] },
 		{ collectedStarIds: [2], resolvedStarIds: [2] },
 		{ activeStarId: 2 },

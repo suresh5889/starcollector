@@ -60,11 +60,15 @@ test("saved logic and rainbow rounds that still contain HW12 restore", () => {
 	expect(restoredLogic.adventure?.assignments[0]?.questionId).toBe("HW12");
 
 	const rainbow = createAdventure(null, "hard", [], "rainbow");
+	let replacedWords = rainbow.assignments.some(
+		(assignment) => assignment.questionId === "HW12",
+	);
 	const rainbowHw12 = {
 		...rainbow,
 		assignments: rainbow.assignments.map((assignment) => {
 			const question = bank.get(assignment.questionId);
-			if (question?.subject !== "logic") return assignment;
+			if (replacedWords || question?.subject !== "words") return assignment;
+			replacedWords = true;
 			return {
 				...assignment,
 				questionId: "HW12",

@@ -5,7 +5,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { State } from "./game";
+import { type State, stars } from "./game";
 import { GardenAudio, muteKey } from "./sound";
 
 function readMuted() {
@@ -68,7 +68,7 @@ export function useSound(state: State) {
 		else if (state.wrong || state.missed) audio.play("tryAgain");
 		else if (
 			state.screen === "complete" &&
-			(from.rewarded === 5 || Boolean(from.missed))
+			(from.rewarded === stars.length || Boolean(from.missed))
 		)
 			audio.play("finish");
 		else if (

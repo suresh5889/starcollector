@@ -225,7 +225,7 @@ export function LearningWorlds({
 				</div>
 			</div>
 			<p className="worlds-stars" role="status">
-				Lifetime garden stars: {gardenStars}. Round scores stay 0–5.
+				Lifetime garden stars: {gardenStars}. Round scores stay 0–10.
 			</p>
 		</div>
 	);

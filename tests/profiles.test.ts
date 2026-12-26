@@ -122,6 +122,30 @@ test("finished games rank by stars, then faster time, and keep a top 5", () => {
 	expect(formatTime(75000)).toBe("1:15");
 	expect(betterResult(5, 18000, 5, 40000)).toBe(true);
 	expect(betterResult(4, 1000, 5, 40000)).toBe(false);
+	expect(
+		restoreResults(
+			JSON.stringify([
+				{
+					id: "ten",
+					profileId: "1",
+					name: "Maya",
+					score: 10,
+					timeMs: 20000,
+					mode: "easy",
+					finishedAt: 7,
+				},
+				{
+					id: "eleven",
+					profileId: "1",
+					name: "Maya",
+					score: 11,
+					timeMs: 20000,
+					mode: "easy",
+					finishedAt: 8,
+				},
+			]),
+		).map((result) => result.id),
+	).toEqual(["ten"]);
 });
 
 test("a finished game updates that profile’s best score and time", () => {

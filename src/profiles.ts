@@ -7,6 +7,7 @@ import {
 	restore,
 	type Save,
 	type ShownHistory,
+	stars,
 	storageKey,
 } from "./game";
 import {
@@ -233,7 +234,7 @@ export function restoreResults(raw: string | null): Result[] {
 				typeof score !== "number" ||
 				!Number.isInteger(score) ||
 				score < 0 ||
-				score > 5 ||
+				score > stars.length ||
 				typeof timeMs !== "number" ||
 				!Number.isFinite(timeMs) ||
 				timeMs < 0 ||

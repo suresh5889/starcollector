@@ -98,7 +98,7 @@ const gardenSlotIds = [
 export const gardenSlots = gardenSlotIds.length;
 export function gardenBloomCount(starCount: number): number {
 	const starsWon = Math.max(0, Math.min(stars.length, starCount));
-	return starsWon * 3;
+	return Math.min(gardenSlots, starsWon * 3);
 }
 export function Plant({
 	star,
@@ -107,7 +107,7 @@ export function Plant({
 	star: number;
 	bloom?: boolean;
 }) {
-	const name = bloom ? `${flowers[star - 1]} flower` : "bud";
+	const name = bloom ? `${flowers[(star - 1) % flowers.length]} flower` : "bud";
 	return (
 		<Art
 			className={bloom ? "plant bloom" : "plant"}

@@ -50,6 +50,10 @@ test("a newly collected star grants one cycling seed exactly once", () => {
 	const replay = applyStarReward(third.garden, "round-b", 1);
 	expect(replay.awarded).toBe("rose");
 	expect(replay.garden.stars).toBe(4);
+	const tenth = applyStarReward(replay.garden, "round-c", 10);
+	expect(tenth.awarded).toBe("daisy");
+	expect(tenth.garden.stars).toBe(5);
+	expect(applyStarReward(tenth.garden, "round-c", 11).awarded).toBeNull();
 });
 
 test("planting, watering and blooming keep inventory honest", () => {
@@ -237,7 +241,7 @@ test("Home keeps collected stars so My Garden can still open", () => {
 	expect(home.screen).toBe("welcome");
 	const garden = reduce(home, { type: "flowers" });
 	expect(garden.screen).toBe("flowers");
-	expect(garden.save.adventure?.collectedStarIds).toHaveLength(5);
+	expect(garden.save.adventure?.collectedStarIds).toHaveLength(10);
 });
 
 test("My Garden opens before the first adventure", () => {

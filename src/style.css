@@ -370,7 +370,7 @@ header {
 }
 .node {
 	position: absolute;
-	width: clamp(48px, 14cqmin, 160px);
+	width: clamp(48px, 9.2cqmin, 108px);
 	aspect-ratio: 1;
 	translate: -50% -60%;
 	background: none;
@@ -380,24 +380,44 @@ header {
 	isolation: isolate;
 }
 .node:nth-child(1) {
-	top: 83%;
-	left: 43%;
+	top: 88%;
+	left: 46%;
 }
 .node:nth-child(2) {
-	top: 68%;
-	left: 63%;
-}
-.node:nth-child(3) {
-	top: 54%;
-	left: 37%;
-}
-.node:nth-child(4) {
-	top: 41.5%;
+	top: 80%;
 	left: 60%;
 }
+.node:nth-child(3) {
+	top: 73%;
+	left: 66%;
+}
+.node:nth-child(4) {
+	top: 66%;
+	left: 52%;
+}
 .node:nth-child(5) {
-	top: 29%;
-	left: 41%;
+	top: 59%;
+	left: 36%;
+}
+.node:nth-child(6) {
+	top: 52%;
+	left: 48%;
+}
+.node:nth-child(7) {
+	top: 45%;
+	left: 64%;
+}
+.node:nth-child(8) {
+	top: 38%;
+	left: 52%;
+}
+.node:nth-child(9) {
+	top: 32%;
+	left: 38%;
+}
+.node:nth-child(10) {
+	top: 27%;
+	left: 52%;
 }
 .stone {
 	position: absolute;
@@ -765,7 +785,7 @@ h2 {
 	width: min(86%, 110cqh);
 }
 .spot {
-	width: 18%;
+	width: 9%;
 	position: relative;
 }
 .spot img {
@@ -806,17 +826,18 @@ h2 {
 }
 .five {
 	display: flex;
-	width: min(90%, 53cqh);
+	width: min(96%, 72cqh);
 	margin-bottom: 2cqh;
 }
 .five img {
-	width: 20%;
+	width: 10%;
 	filter: drop-shadow(0 0 5px #fff4bc) drop-shadow(0 3px 2px #7740068c);
 }
 .five img:nth-child(even) {
 	translate: 0 -12%;
 }
-.five img:nth-child(3) {
+.five img:nth-child(5),
+.five img:nth-child(6) {
 	translate: 0 -18%;
 	scale: 1.12;
 }
@@ -1096,8 +1117,8 @@ dialog > .primary {
 	flex-wrap: wrap;
 }
 .score-stars img {
-	width: clamp(16px, 3.4vmin, 22px);
-	height: clamp(16px, 3.4vmin, 22px);
+	width: clamp(12px, 2.4vmin, 18px);
+	height: clamp(12px, 2.4vmin, 18px);
 	filter: drop-shadow(0 1px 1px #7740068c);
 }
 .score-stars small {
@@ -1336,23 +1357,47 @@ aside {
 		bottom: 3%;
 	}
 	.node {
-		width: clamp(52px, min(20cqw, 11.5cqh), 144px);
+		width: clamp(48px, min(13.5cqw, 8.2cqh), 88px);
 	}
 	.node:nth-child(1) {
-		left: 44%;
+		top: 87%;
+		left: 50%;
 	}
 	.node:nth-child(2) {
-		left: 68%;
+		top: 80%;
+		left: 63%;
 	}
 	.node:nth-child(3) {
-		left: 34%;
+		top: 73%;
+		left: 52%;
 	}
 	.node:nth-child(4) {
-		left: 64%;
+		top: 66%;
+		left: 37%;
 	}
 	.node:nth-child(5) {
-		left: 38%;
-		top: 30%;
+		top: 59%;
+		left: 50%;
+	}
+	.node:nth-child(6) {
+		top: 52%;
+		left: 64%;
+	}
+	.node:nth-child(7) {
+		top: 45%;
+		left: 50%;
+	}
+	.node:nth-child(8) {
+		top: 38%;
+		left: 36%;
+	}
+	.node:nth-child(9) {
+		top: 32%;
+		left: 48%;
+	}
+	.node:nth-child(10) {
+		top: 26%;
+		left: 60%;
 	}
 	.node .plant {
 		width: 60%;
@@ -1462,7 +1507,7 @@ aside {
 		width: min(80cqw, 40cqh);
 	}
 	.five {
-		width: min(78cqw, 34cqh);
+		width: min(92cqw, 48cqh);
 		margin: 1.5cqh 0;
 	}
 	.complete .actions {
@@ -1493,8 +1538,13 @@ aside {
 		width: 39cqh;
 		padding: 0 14%;
 	}
-	.node:nth-child(5) {
-		top: 31%;
+	.badge {
+		font-size: 15px;
+		padding: 0.25em 0.5em;
+		white-space: nowrap;
+	}
+	.node:nth-child(10) {
+		top: 27%;
 	}
 	.challenge .explorer {
 		height: 34%;
@@ -1526,6 +1576,49 @@ aside {
 	}
 }
 @media (aspect-ratio > 1 / 1) and (max-height: 540px) {
+	.node:nth-child(1) {
+		top: 90%;
+		left: 48%;
+	}
+	.node:nth-child(2) {
+		top: 82%;
+		left: 62%;
+	}
+	.node:nth-child(3) {
+		top: 74%;
+		left: 68%;
+	}
+	.node:nth-child(4) {
+		top: 66%;
+		left: 54%;
+	}
+	.node:nth-child(5) {
+		top: 59%;
+		left: 38%;
+	}
+	.node:nth-child(6) {
+		top: 52%;
+		left: 50%;
+	}
+	.node:nth-child(7) {
+		top: 46%;
+		left: 68%;
+	}
+	.node:nth-child(8) {
+		top: 39%;
+		left: 56%;
+	}
+	.node:nth-child(9) {
+		top: 33%;
+		left: 36%;
+	}
+	.node:nth-child(10) {
+		top: 28%;
+		left: 50%;
+	}
+	.node .plant {
+		width: 42%;
+	}
 	.intro {
 		inset: 0 8% 1% 42%;
 		gap: 2.5cqh;
@@ -1546,7 +1639,7 @@ aside {
 	}
 	.complete .five {
 		margin-bottom: 0;
-		width: min(70%, 36cqh);
+		width: min(92%, 52cqh);
 	}
 	.complete .actions {
 		gap: 6px;
@@ -1605,7 +1698,7 @@ aside {
 		width: 52cqh;
 	}
 	.complete .five {
-		width: 45cqh;
+		width: 62cqh;
 	}
 	.options img {
 		height: min(28dvh, 145px);
@@ -1711,8 +1804,8 @@ aside {
 		padding: 0.45em 0.55em;
 	}
 	.score-stars img {
-		width: 15px;
-		height: 15px;
+		width: 12px;
+		height: 12px;
 	}
 }
 

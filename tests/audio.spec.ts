@@ -152,7 +152,7 @@ test("each activation sounds once; cues follow the game transitions", async ({
 		await press(q.correct, [76, 79, 84]);
 		await press(
 			"Continue",
-			starId === 5 ? [60, 67, 72, 76, 79, 65, 77, 67, 79, 60, 76, 84, 79] : [],
+			starId === 10 ? [60, 67, 72, 76, 79, 65, 77, 67, 79, 60, 76, 84, 79] : [],
 		);
 	}
 	await press("My garden");

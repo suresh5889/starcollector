@@ -73,7 +73,7 @@ test("maths and hard words rounds stay in the chosen subject", async ({
 	adventure = await savedAdventure(page);
 	expect(adventure.mode).toBe("hard");
 	expect(adventure.world).toBe("words");
-	expect(adventure.assignments).toHaveLength(5);
+	expect(adventure.assignments).toHaveLength(10);
 	expect(
 		adventure.assignments.every(
 			(entry: { questionId: string }) =>

@@ -668,7 +668,7 @@ function App() {
 		);
 	}
 	function chooseWorld(world: WorldId) {
-		if (adventure && done < 5) {
+		if (adventure && done < stars.length) {
 			setPendingWorld(world);
 			replaceDialog.current?.showModal();
 			return;
@@ -676,7 +676,7 @@ function App() {
 		start(mode, world);
 	}
 	function playFromGarden() {
-		if (adventure && done < 5) {
+		if (adventure && done < stars.length) {
 			send({ type: "resume" });
 			return;
 		}
@@ -815,8 +815,8 @@ function App() {
 				: worldName;
 	const end = screen === "complete";
 	const success = end || Boolean(rewarded);
-	const unfinished = Boolean(adventure && done < 5);
-	const finishedRound = Boolean(adventure && done === 5);
+	const unfinished = Boolean(adventure && done < stars.length);
+	const finishedRound = Boolean(adventure && done === stars.length);
 
 	return (
 		<>
@@ -1040,8 +1040,8 @@ function App() {
 							<div className="badge">
 								<Art name="star" />
 								{screen === "challenge"
-									? `${modeLabels[adventure?.mode ?? mode].title} · Star ${star} of 5`
-									: `${modeLabels[adventure?.mode ?? mode].title} · ${count} / 5 stars`}
+									? `${modeLabels[adventure?.mode ?? mode].title} · Star ${star} of ${stars.length}`
+									: `${modeLabels[adventure?.mode ?? mode].title} · ${count} / ${stars.length} stars`}
 							</div>
 						</header>
 						{screen === "garden" && (

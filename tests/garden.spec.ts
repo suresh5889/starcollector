@@ -58,7 +58,7 @@ async function currentAdventure(page: Page) {
 }
 
 async function finishEasyRound(page: Page) {
-	for (let starId = 1; starId <= 5; starId++) {
+	for (let starId = 1; starId <= 10; starId++) {
 		await button(page, `Star ${starId}: Ready`).click();
 		const adventure = await currentAdventure(page);
 		const assignment = adventure.assignments.find(
@@ -261,11 +261,13 @@ test("decoration unlocks can be toggled and a full patch can grow", async ({
 	await confirmFirstPlay(page);
 	await finishEasyRound(page);
 	await expect(page.locator(".unlock-toast")).toContainText(
-		"You unlocked a butterfly!",
+		"You unlocked a birdhouse!",
 	);
 	await button(page, "My garden").click();
 	await expect(page.locator(".living-scene")).toHaveCount(1);
-	await expect(page.locator(".garden-decor .birdhouse")).toHaveCount(0);
+	await expect(page.locator(".garden-badges .star-badge")).toContainText(
+		"10 stars",
+	);
 	await button(page, "Decorate").click();
 	const butterfly = page
 		.locator(".decor-card")
@@ -273,6 +275,9 @@ test("decoration unlocks can be toggled and a full patch can grow", async ({
 	await expect(butterfly).toContainText("Off");
 	await expect(
 		page.locator(".decor-card").filter({ hasText: "Birdhouse" }),
+	).toContainText("Off");
+	await expect(
+		page.locator(".decor-card").filter({ hasText: "Stepping stones" }),
 	).toBeDisabled();
 	await butterfly.click();
 	await expect(page.locator(".garden-decor .butterfly")).toHaveCount(1);
@@ -283,9 +288,6 @@ test("decoration unlocks can be toggled and a full patch can grow", async ({
 	await button(page, "Play & earn seeds").click();
 	await button(page, "Rainbow Adventure. Mixed questions").click();
 	await finishEasyRound(page);
-	await expect(page.locator(".unlock-toast")).toContainText(
-		"You unlocked a birdhouse!",
-	);
 	await button(page, "My garden").click();
 	await plantAvailableSeeds(page);
 	await expect(button(page, "New patch")).toBeVisible();

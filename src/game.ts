@@ -12,7 +12,8 @@ import {
 export const storageKey = "nila-star-collector:v1";
 export const characters = ["nila", "violet", "rio"] as const;
 export type Character = (typeof characters)[number];
-export const stars = [1, 2, 3, 4, 5] as const;
+export const stars = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+export const rainbowQuestionsPerSubject = stars.length / subjects.length;
 export const questionLimitMs = 10000;
 type Assignment = { starId: number; questionId: string; optionOrder: string[] };
 export type Adventure = {
@@ -191,12 +192,20 @@ export function createAdventure(
 	const used = new Set<string>();
 	const picks =
 		world === "rainbow"
-			? subjects.map((subject) => {
-					const question = pickFromSubject(mode, subject, history, used, avoid);
-					if (!question) throw new Error("Not enough questions");
-					used.add(question.id);
-					return question;
-				})
+			? subjects.flatMap((subject) =>
+					Array.from({ length: rainbowQuestionsPerSubject }, () => {
+						const question = pickFromSubject(
+							mode,
+							subject,
+							history,
+							used,
+							avoid,
+						);
+						if (!question) throw new Error("Not enough questions");
+						used.add(question.id);
+						return question;
+					}),
+				)
 			: Array.from({ length: stars.length }, () => {
 					const question = pickFromSubject(mode, world, history, used, avoid);
 					if (!question) throw new Error("Not enough questions");
@@ -323,7 +332,6 @@ function readAdventure(
 		return null;
 	const seen = new Set<string>();
 	const coveredCategories = new Set<string>();
-	const coveredSubjects = new Set<string>();
 	for (const [i, a] of assignments.entries()) {
 		const q = bank.get(a.questionId);
 		if (
@@ -345,17 +353,23 @@ function readAdventure(
 			return null;
 		seen.add(q.id);
 		coveredCategories.add(q.category);
-		coveredSubjects.add(q.subject);
-		if (q.id === "HW12") coveredSubjects.add("logic");
 	}
 	if (legacyMixed && coveredCategories.size !== categories.length) return null;
-	if (
-		!legacyMixed &&
-		world === "rainbow" &&
-		(coveredSubjects.size < subjects.length ||
-			subjects.some((subject) => !coveredSubjects.has(subject)))
-	)
-		return null;
+	if (!legacyMixed && world === "rainbow") {
+		const subjectCounts = Object.fromEntries(
+			subjects.map((subject) => [subject, 0]),
+		) as Record<Subject, number>;
+		for (const assignment of assignments) {
+			const question = bank.get(assignment.questionId);
+			if (question) subjectCounts[question.subject] += 1;
+		}
+		if (
+			subjects.some(
+				(subject) => subjectCounts[subject] !== rainbowQuestionsPerSubject,
+			)
+		)
+			return null;
+	}
 	return {
 		mode,
 		world,

@@ -38,7 +38,7 @@ test("bank audit keeps original IDs and fills every subject pool", () => {
 test("subject and rainbow rounds stay inside the chosen pools", () => {
 	for (const mode of modes) {
 		const maths = createAdventure(null, mode, [], "maths");
-		expect(maths.assignments).toHaveLength(5);
+		expect(maths.assignments).toHaveLength(10);
 		expect(
 			maths.assignments.every((entry) => {
 				const question = bank.get(entry.questionId);
@@ -52,11 +52,52 @@ test("subject and rainbow rounds stay inside the chosen pools", () => {
 			),
 		).toBe(true);
 		const rainbow = createAdventure(null, mode, [], "rainbow");
+		expect(rainbow.assignments).toHaveLength(10);
 		expect(
 			new Set(
 				rainbow.assignments.map((entry) => bank.get(entry.questionId)?.subject),
 			),
 		).toEqual(new Set(subjects));
+		for (const subject of subjects)
+			expect(
+				rainbow.assignments.filter(
+					(entry) => bank.get(entry.questionId)?.subject === subject,
+				),
+			).toHaveLength(2);
+	}
+});
+
+test("every world can fill a ten-question round from unused or cycled questions", () => {
+	for (const mode of modes) {
+		for (const subject of subjects) {
+			expect(subjectPool(mode, subject).length).toBeGreaterThanOrEqual(10);
+			const freshRound = createAdventure(null, mode, [], subject);
+			expect(freshRound.assignments).toHaveLength(10);
+			expect(
+				new Set(freshRound.assignments.map((entry) => entry.questionId)).size,
+			).toBe(10);
+			const exhausted = subjectPool(mode, subject).map(
+				(question) => question.id,
+			);
+			const cycled = createAdventure(null, mode, exhausted, subject);
+			expect(cycled.assignments).toHaveLength(10);
+			expect(
+				new Set(cycled.assignments.map((entry) => entry.questionId)).size,
+			).toBe(10);
+		}
+		const rainbow = createAdventure(null, mode, [], "rainbow");
+		expect(rainbow.assignments).toHaveLength(10);
+		const allShown = subjects.flatMap((subject) =>
+			subjectPool(mode, subject).map((question) => question.id),
+		);
+		const rainbowCycled = createAdventure(null, mode, allShown, "rainbow");
+		expect(rainbowCycled.assignments).toHaveLength(10);
+		for (const subject of subjects)
+			expect(
+				rainbowCycled.assignments.filter(
+					(entry) => bank.get(entry.questionId)?.subject === subject,
+				),
+			).toHaveLength(2);
 	}
 });
 

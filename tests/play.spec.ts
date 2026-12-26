@@ -200,18 +200,18 @@ for (const [width, height] of [
 			await expect(page.getByRole("heading", { level: 1 })).toContainText(
 				"Maya!",
 			);
-			await expect(page.getByAltText("Gold star")).toHaveCount(5);
+			await expect(page.getByAltText("Gold star")).toHaveCount(10);
 			await checkLayout(page);
 			await tap("My garden");
-			await expect(page.locator(".seed-badge")).toContainText("6 seeds");
+			await expect(page.locator(".seed-badge")).toContainText("11 seeds");
 			await expect(page.locator(".garden-badges .star-badge")).toContainText(
-				"5 stars",
+				"10 stars",
 			);
 			await tap("Home");
 			await tap("My garden");
-			await expect(page.locator(".seed-badge")).toContainText("6 seeds");
+			await expect(page.locator(".seed-badge")).toContainText("11 seeds");
 			await expect(page.locator(".garden-badges .star-badge")).toContainText(
-				"5 stars",
+				"10 stars",
 			);
 			await tap("Home");
 			await tap("Play again");
@@ -226,9 +226,9 @@ for (const [width, height] of [
 			);
 			await tap("Home");
 			await tap("My garden");
-			await expect(page.locator(".seed-badge")).toContainText("6 seeds");
+			await expect(page.locator(".seed-badge")).toContainText("11 seeds");
 			await expect(page.locator(".garden-badges .star-badge")).toContainText(
-				"5 stars",
+				"10 stars",
 			);
 			await expect(page.getByAltText("Maya in sunny yellow")).toBeVisible();
 			expect(errors).toEqual([]);
@@ -402,7 +402,7 @@ test("creates two profiles, switches progress, and shows top 5 results", async (
 	await expect(board).toBeVisible();
 	await expect(board.getByText("Maya")).toBeVisible();
 	await expect(board.getByText("1", { exact: true })).toBeVisible();
-	await expect(board.getByText(/5 stars/)).toBeVisible();
+	await expect(board.getByText(/10 stars/)).toBeVisible();
 	await expect(
 		board.getByRole("button", { name: "Easy Top 5" }),
 	).toHaveAttribute("aria-pressed", "true");
@@ -597,7 +597,7 @@ test("changing difficulty mid-round asks before replacing the adventure", async 
 	await expect(
 		page.getByRole("button", { name: "Star 1: Ready" }),
 	).toBeVisible();
-	await expect(page.locator(".badge")).toContainText("0 / 5 stars");
+	await expect(page.locator(".badge")).toContainText("0 / 10 stars");
 	await button(page, "Star 1: Ready").click();
 	await expect(page.getByRole("timer")).toBeVisible();
 	const question = bank.get((await saved(page)).assignments[0].questionId);
@@ -616,7 +616,8 @@ test("celebration wait is excluded from the recorded completion time", async ({
 	for (const { starId, questionId } of adventure.assignments) {
 		await button(page, `Star ${starId}: Ready`).click();
 		await button(page, bank.get(questionId)?.correct as string).click();
-		if (starId < 5) await button(page, "Continue").click();
+		if (starId < adventure.assignments.length)
+			await button(page, "Continue").click();
 	}
 	const answered = await saved(page);
 	expect(answered.finishedAt).toEqual(expect.any(Number));

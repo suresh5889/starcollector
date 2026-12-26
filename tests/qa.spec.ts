@@ -342,7 +342,7 @@ test("easy colour answers render labelled swatches", async ({ page }) => {
 	await button(page, "Choose Your Adventure").click();
 	await button(page, "Colour Valley. Colours & visual recognition").click();
 	let sawSwatches = false;
-	for (let starId = 1; starId <= 5; starId++) {
+	for (let starId = 1; starId <= 10; starId++) {
 		await button(page, `Star ${starId}: Ready`).click();
 		const adventure = await page.evaluate(
 			({ profilesKey, currentProfileKey }) => {
@@ -390,7 +390,7 @@ test("two pages keep both finished leaderboard results", async ({
 		.click();
 	await button(pageA, "Continue Rainbow Adventure · Easy").click();
 	async function finish(page: Page) {
-		for (let starId = 1; starId <= 5; starId++) {
+		for (let starId = 1; starId <= 10; starId++) {
 			await button(page, `Star ${starId}: Ready`).click();
 			const adventure = await page.evaluate(
 				({ profilesKey, currentProfileKey }) => {

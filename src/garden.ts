@@ -213,7 +213,7 @@ export function applyStarReward(
 	world?: WorldId,
 	legacyMixed = false,
 ): { garden: GardenState; awarded: SeedType | null; unlocks: DecorationId[] } {
-	if (!roundId || starId < 1 || starId > 5)
+	if (!roundId || starId < 1 || starId > 10)
 		return { garden, awarded: null, unlocks: [] };
 	const key = rewardEventKey(roundId, starId);
 	if (garden.rewardedEvents.includes(key))
