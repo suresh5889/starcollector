@@ -14,9 +14,8 @@ import {
 	ensureRoundId,
 	fresh,
 	legacyRoundId,
-	nextShownIds,
+	nextShownHistory,
 	reduce,
-	retuneAdventure,
 	stars,
 } from "./game";
 import {
@@ -24,6 +23,7 @@ import {
 	type DecorationId,
 	type GardenState,
 	grantCollectedStars,
+	grantStarterGift,
 	markCelebrated,
 	plantSeed,
 	type SeedType,
@@ -32,6 +32,7 @@ import {
 	toggleDecoration,
 	waterPlot,
 } from "./garden";
+import { LearningWorlds } from "./LearningWorlds";
 import { MyGarden } from "./MyGarden";
 import { Art, Explorer, FlowerBed, Icon, Plant, Sparkles } from "./Pictures";
 import {
@@ -59,7 +60,13 @@ import {
 	writeCurrentProfileId,
 	writeResults,
 } from "./profiles";
-import { type Mode, modes } from "./questions";
+import {
+	type Mode,
+	modes,
+	type WorldId,
+	worldIds,
+	worldLabels,
+} from "./questions";
 import { useSound } from "./SoundControl";
 import "@fontsource/fredoka/latin-700.css";
 import "./style.css";
@@ -69,12 +76,6 @@ const modeLabels: Record<Mode, { title: string; ages: string }> = {
 	medium: { title: "Medium", ages: "Ages 5–8" },
 	hard: { title: "Hard", ages: "Ages 9+" },
 };
-
-function nextMode(mode: Mode): Mode | null {
-	if (mode === "easy") return "medium";
-	if (mode === "medium") return "hard";
-	return null;
-}
 
 function Trail({
 	collected,
@@ -176,13 +177,17 @@ function App() {
 			boot.current.store.profiles.length > 0 && boot.current.current === null,
 	);
 	const [pendingDelete, setPendingDelete] = useState<Profile | null>(null);
-	const [mode, setMode] = useState<Mode>(adventure?.mode ?? "easy");
-	const replay = useRef<HTMLDialogElement>(null);
+	const [mode, setMode] = useState<Mode>(
+		boot.current.current?.preferredDifficulty ?? adventure?.mode ?? "easy",
+	);
+	const [pendingWorld, setPendingWorld] = useState<WorldId | null>(null);
+	const [giftPrompt, setGiftPrompt] = useState(false);
 	const naming = useRef<HTMLDialogElement>(null);
 	const askingGender = useRef<HTMLDialogElement>(null);
 	const profilesDialog = useRef<HTMLDialogElement>(null);
 	const confirmDelete = useRef<HTMLDialogElement>(null);
 	const scoresDialog = useRef<HTMLDialogElement>(null);
+	const replaceDialog = useRef<HTMLDialogElement>(null);
 	const nameInput = useRef<HTMLInputElement>(null);
 	const main = useRef<HTMLElement>(null);
 	const readyName = cleanPlayerName(draftName);
@@ -190,7 +195,10 @@ function App() {
 	const askingName = creating && !pendingName;
 	const askingForGender = creating && Boolean(pendingName);
 	const [boardMode, setBoardMode] = useState<Mode>(adventure?.mode ?? "easy");
-	const ranked = topResults(results, topCount, boardMode);
+	const [boardWorld, setBoardWorld] = useState<WorldId>(
+		adventure?.world ?? "rainbow",
+	);
+	const ranked = topResults(results, topCount, boardMode, boardWorld);
 	const recorded = useRef("");
 	const storeRef = useRef(store);
 	storeRef.current = store;
@@ -238,6 +246,8 @@ function App() {
 				baseGarden,
 				adventure?.roundId,
 				adventure?.collectedStarIds ?? [],
+				adventure?.world,
+				adventure?.legacyMixed,
 			);
 			gardenRef.current = granted.garden;
 			const next: ProfileStore = {
@@ -382,6 +392,7 @@ function App() {
 				timeMs,
 				adventure.mode,
 				finishedAt,
+				adventure.world ?? "rainbow",
 			).results;
 			try {
 				writeResults(nextResults);
@@ -399,6 +410,7 @@ function App() {
 				timeMs,
 				adventure.mode,
 				finishedAt,
+				adventure.world ?? "rainbow",
 			).store;
 			const nextStore: ProfileStore = {
 				schemaVersion: 2,
@@ -435,7 +447,11 @@ function App() {
 		setPendingName("");
 		setDraftName("");
 		send({ type: "load", save: profile.save });
-		setMode(profile.save.adventure?.mode ?? "easy");
+		setMode(
+			profile.preferredDifficulty ?? profile.save.adventure?.mode ?? "easy",
+		);
+		setPendingWorld(null);
+		setGiftPrompt(false);
 		profilesDialog.current?.close();
 	}
 
@@ -531,6 +547,8 @@ function App() {
 		setDraftName("");
 		send({ type: "load", save: fresh });
 		setMode("easy");
+		setPendingWorld(null);
+		setGiftPrompt(false);
 		profilesDialog.current?.close();
 	}
 
@@ -555,9 +573,10 @@ function App() {
 					profile.id === currentId
 						? {
 								...profile,
+								preferredDifficulty: nextMode,
 								shown: {
 									...profile.shown,
-									[nextMode]: nextShownIds(
+									[nextMode]: nextShownHistory(
 										nextMode,
 										profile.shown[nextMode],
 										questionIds,
@@ -579,38 +598,61 @@ function App() {
 			return next;
 		});
 	}
-	function start(startMode: Mode = mode) {
-		replay.current?.close();
+	function persistDifficulty(nextMode: Mode) {
+		setMode(nextMode);
+		if (!currentId) return;
+		setStore((previous) => {
+			const next: ProfileStore = {
+				schemaVersion: 2,
+				profiles: previous.profiles.map((profile) =>
+					profile.id === currentId
+						? { ...profile, preferredDifficulty: nextMode }
+						: profile,
+				),
+			};
+			try {
+				return persistProfileStore(
+					next,
+					currentId,
+					previous.profiles.map((profile) => profile.id),
+				);
+			} catch {
+				warn(true);
+			}
+			return next;
+		});
+	}
+	function start(startMode: Mode = mode, world: WorldId = "rainbow") {
+		replaceDialog.current?.close();
+		setPendingWorld(null);
 		setMode(startMode);
-		const shownIds = current?.shown[startMode] ?? [];
-		const nextAdventure = createAdventure(adventure, startMode, shownIds);
+		const history = current?.shown[startMode];
+		const nextAdventure = createAdventure(
+			adventure,
+			startMode,
+			history ?? [],
+			world,
+		);
 		send({ type: "start", adventure: nextAdventure });
 		rememberShown(
 			startMode,
 			nextAdventure.assignments.map((assignment) => assignment.questionId),
 		);
 	}
-	function play() {
-		if (!adventure || done === 5) replay.current?.showModal();
-		else {
-			if (mode !== adventure.mode) {
-				const nextAdventure = retuneAdventure(
-					adventure,
-					mode,
-					current?.shown[mode] ?? [],
-				);
-				send({ type: "retune", adventure: nextAdventure });
-				rememberShown(
-					mode,
-					nextAdventure.assignments.map((assignment) => assignment.questionId),
-				);
-			}
-			send({ type: "resume" });
+	function chooseWorld(world: WorldId) {
+		if (adventure && done < 5) {
+			setPendingWorld(world);
+			replaceDialog.current?.showModal();
+			return;
 		}
+		start(mode, world);
 	}
-	function playNextLevel() {
-		const upcoming = nextMode(adventure?.mode ?? mode);
-		if (upcoming) start(upcoming);
+	function playFromGarden() {
+		if (adventure && done < 5) {
+			send({ type: "resume" });
+			return;
+		}
+		send({ type: "choose" });
 	}
 
 	function updateGarden(
@@ -681,6 +723,43 @@ function App() {
 			<Art name="sprout" /> My garden
 		</button>
 	);
+	useEffect(() => {
+		if (screen !== "flowers" || !currentId) return;
+		const profile = storeRef.current.profiles.find(
+			(entry) => entry.id === currentId,
+		);
+		if (!profile) return;
+		const gifted = grantStarterGift(profile.garden);
+		if (!gifted.granted && gifted.garden === profile.garden) return;
+		gardenRef.current = gifted.garden;
+		const next: ProfileStore = {
+			schemaVersion: 2,
+			profiles: storeRef.current.profiles.map((entry) =>
+				entry.id === currentId
+					? {
+							...entry,
+							garden: gifted.garden,
+							gardenStars: gifted.garden.stars,
+						}
+					: entry,
+			),
+		};
+		try {
+			const merged = persistProfileStore(
+				next,
+				currentId,
+				storeRef.current.profiles.map((entry) => entry.id),
+			);
+			setStore(merged);
+		} catch {
+			warn(true);
+			setStore(next);
+		}
+		if (gifted.granted) {
+			setGiftPrompt(true);
+			setGardenNotice("Your first seed is a gift! Tap a spot to plant.");
+		}
+	}, [screen, currentId]);
 	const menu = (
 		<div className="menu">
 			<button type="button" className="secondary" onClick={openProfiles}>
@@ -691,6 +770,7 @@ function App() {
 				className="secondary"
 				onClick={() => {
 					setBoardMode(adventure?.mode ?? mode);
+					setBoardWorld(adventure?.world ?? "rainbow");
 					scoresDialog.current?.showModal();
 				}}
 			>
@@ -698,33 +778,46 @@ function App() {
 			</button>
 		</div>
 	);
+	const worldName = worldLabels[adventure?.world ?? "rainbow"].name;
 	const title =
 		screen === "garden"
-			? "Rainbow Garden"
+			? worldName
 			: screen === "flowers"
 				? "My Garden"
-				: "Star Challenge";
+				: worldName;
 	const end = screen === "complete";
 	const success = end || Boolean(rewarded);
-	const firstStart = !adventure;
-	const upcoming = nextMode(adventure?.mode ?? mode);
-	const startTitle = firstStart ? "Ready to play?" : "Play again?";
-	const startConfirm = firstStart ? "Play" : "Play again";
+	const unfinished = Boolean(adventure && done < 5);
+	const finishedRound = Boolean(adventure && done === 5);
 
 	return (
 		<>
 			<main
-				className={`scene ${screen}${success ? " success" : ""}`}
+				className={`scene ${screen}${success ? " success" : ""}${adventure?.world ? ` world-${adventure.world}` : ""}`}
 				ref={main}
 			>
-				{screen !== "flowers" && (
+				{screen !== "flowers" && screen !== "chooser" && (
 					<Explorer
 						character={characterId}
 						pose={success ? "jump" : screen === "challenge" ? "think" : "wave"}
 						playerName={playerName}
 					/>
 				)}
-				{screen === "flowers" && current && garden ? (
+				{screen === "chooser" && current ? (
+					<LearningWorlds
+						character={characterId}
+						playerName={playerName}
+						sound={sound}
+						mode={mode}
+						gardenStars={garden?.stars ?? 0}
+						continueWorld={unfinished ? (adventure?.world ?? "rainbow") : null}
+						onHome={() => send({ type: "home" })}
+						onGarden={() => send({ type: "flowers" })}
+						onMode={persistDifficulty}
+						onWorld={chooseWorld}
+						onContinue={() => send({ type: "resume" })}
+					/>
+				) : screen === "flowers" && current && garden ? (
 					<MyGarden
 						garden={garden}
 						character={characterId}
@@ -732,8 +825,10 @@ function App() {
 						sound={sound}
 						notice={gardenNotice}
 						happy={gardenHappy}
+						giftPrompt={giftPrompt}
 						onHome={() => send({ type: "home" })}
-						onPlay={play}
+						onPlay={playFromGarden}
+						onDismissGift={() => setGiftPrompt(false)}
 						onSelectPatch={(patchId) =>
 							updateGarden(
 								(state) => selectPatch(state, patchId),
@@ -822,44 +917,74 @@ function App() {
 								</div>
 							)}
 							<div className="actions">
-								{!end && (
-									<fieldset className="modes">
-										<legend className="sr-only">Game mode</legend>
-										{modes.map((id) => (
-											<button
-												key={id}
-												type="button"
-												aria-pressed={mode === id}
-												aria-label={`${modeLabels[id].title}, ${modeLabels[id].ages}`}
-												onClick={() => setMode(id)}
-											>
-												<b>{modeLabels[id].title}</b>
-												<small>{modeLabels[id].ages}</small>
-											</button>
-										))}
-									</fieldset>
-								)}
-								{end && upcoming ? (
+								{end ? (
 									<div className="menu next-level">
 										<button
 											type="button"
 											className="primary"
-											onClick={playNextLevel}
+											onClick={() =>
+												start(
+													adventure?.mode ?? mode,
+													adventure?.world ?? "rainbow",
+												)
+											}
 										>
-											Play {modeLabels[upcoming].title}
-										</button>
-										<button type="button" className="secondary" onClick={play}>
 											Play again
 										</button>
+										<button
+											type="button"
+											className="secondary"
+											onClick={() => send({ type: "choose" })}
+										>
+											Choose Another Adventure
+										</button>
 									</div>
+								) : unfinished ? (
+									<>
+										<button
+											type="button"
+											className="primary"
+											onClick={() => send({ type: "resume" })}
+										>
+											<Icon name="play" /> Continue {worldName}
+										</button>
+										<button
+											type="button"
+											className="secondary"
+											onClick={() => send({ type: "choose" })}
+										>
+											Choose Your Adventure
+										</button>
+									</>
+								) : finishedRound ? (
+									<>
+										<button
+											type="button"
+											className="primary"
+											onClick={() =>
+												start(
+													adventure?.mode ?? mode,
+													adventure?.world ?? "rainbow",
+												)
+											}
+										>
+											Play again
+										</button>
+										<button
+											type="button"
+											className="secondary"
+											onClick={() => send({ type: "choose" })}
+										>
+											Choose Your Adventure
+										</button>
+									</>
 								) : (
-									<button type="button" className="primary" onClick={play}>
-										<Icon name="play" />{" "}
-										{!adventure
-											? "Play"
-											: done === 5
-												? "Play again"
-												: "Continue"}
+									<button
+										type="button"
+										className="primary"
+										onClick={() => send({ type: "choose" })}
+									>
+										<Icon name="play" /> Choose Your Adventure
 									</button>
 								)}
 								{end && gardenLink}
@@ -1069,8 +1194,25 @@ function App() {
 						</button>
 					))}
 				</fieldset>
+				<fieldset className="modes board-worlds">
+					<legend className="sr-only">Leaderboard world</legend>
+					{worldIds.map((id) => (
+						<button
+							key={id}
+							type="button"
+							aria-pressed={boardWorld === id}
+							aria-label={`${worldLabels[id].name} Top 5`}
+							onClick={() => setBoardWorld(id)}
+						>
+							<b>{worldLabels[id].name}</b>
+						</button>
+					))}
+				</fieldset>
 				{ranked.length === 0 ? (
-					<p>Finish a {modeLabels[boardMode].title} game to record a score.</p>
+					<p>
+						Finish a {modeLabels[boardMode].title}{" "}
+						{worldLabels[boardWorld].name} game to record a score.
+					</p>
 				) : (
 					<ol className="scoreboard">
 						{ranked.map((result, index) => (
@@ -1092,7 +1234,8 @@ function App() {
 								</span>
 								<span className="score-time">{formatTime(result.timeMs)}</span>
 								<span className="score-mode">
-									{modeLabels[result.mode].title}
+									{modeLabels[result.mode].title} ·{" "}
+									{worldLabels[result.world].name}
 								</span>
 							</li>
 						))}
@@ -1106,26 +1249,36 @@ function App() {
 					Close
 				</button>
 			</dialog>
-			<dialog ref={replay} aria-labelledby="again" aria-describedby="confirm">
+			<dialog
+				ref={replaceDialog}
+				aria-labelledby="replace-round"
+				aria-describedby="replace-copy"
+			>
 				<div className="dialog-title">
-					<h2 id="again">{startTitle}</h2>
+					<h2 id="replace-round">Start a new adventure?</h2>
 					{sound}
 				</div>
-				<p id="confirm">
-					{firstStart
-						? `Start a ${modeLabels[mode].title} adventure with five stars to find?`
-						: "Start a new adventure with five new stars to find? Your garden will keep the flowers you earned."}
+				<p id="replace-copy">
+					Your current {worldName} round will be replaced. Stars and seeds you
+					already earned stay in your garden.
 				</p>
 				<div className="options">
 					<button
 						type="button"
 						className="secondary"
-						onClick={() => replay.current?.close()}
+						onClick={() => {
+							setPendingWorld(null);
+							replaceDialog.current?.close();
+						}}
 					>
 						Cancel
 					</button>
-					<button type="button" className="primary" onClick={() => start()}>
-						{startConfirm}
+					<button
+						type="button"
+						className="primary"
+						onClick={() => start(mode, pendingWorld ?? "rainbow")}
+					>
+						Start new
 					</button>
 				</div>
 			</dialog>

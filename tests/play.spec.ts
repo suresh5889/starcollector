@@ -35,14 +35,16 @@ async function enterName(
 }
 
 async function confirmFirstPlay(page: Page, tap = false) {
-	const dialog = page.getByRole("dialog", { name: "Ready to play?" });
-	await expect(dialog).toBeVisible();
-	await expect(dialog.getByRole("heading")).toHaveText("Ready to play?");
-	await expect(dialog).not.toContainText("Play again");
-	const start = dialog.getByRole("button", { name: "Play", exact: true });
-	if (tap) await start.tap();
-	else await start.click();
-	await expect(dialog).toBeHidden();
+	const chooser = page.getByRole("heading", {
+		name: "Choose Your Adventure",
+	});
+	if (await chooser.isVisible()) {
+		const world = page.getByRole("button", {
+			name: "Rainbow Adventure. Mixed questions",
+		});
+		if (tap) await world.tap();
+		else await world.click();
+	}
 }
 
 async function checkLayout(page: Page) {
@@ -119,7 +121,7 @@ for (const [width, height] of [
 				page.getByRole("dialog", { name: "Are you a girl or a boy?" }),
 			).toHaveCount(0);
 			await expect(page.getByAltText("Maya in sunny yellow")).toBeVisible();
-			await tap("Play");
+			await tap("Choose Your Adventure");
 			await confirmFirstPlay(page, true);
 			await tap("My garden");
 			await expect(
@@ -129,9 +131,9 @@ for (const [width, height] of [
 				page.getByRole("button", { name: "Plot 1, empty" }),
 			).toBeVisible();
 			await expect(page.locator(".plot")).toHaveCount(8);
-			await expect(page.locator(".seed-badge")).toContainText("0 seeds");
+			await expect(page.locator(".seed-badge")).toContainText("1 seed");
 			await tap("Home");
-			await tap("Continue");
+			await tap("Continue Rainbow Adventure");
 			const original = await saved(page);
 			for (const { starId, questionId, optionOrder } of original.assignments) {
 				const q = bank.get(questionId);
@@ -145,12 +147,12 @@ for (const [width, height] of [
 				await checkLayout(page);
 				if (starId === 1) {
 					await tap("Home");
-					await tap("Continue");
+					await tap("Continue Rainbow Adventure");
 					await tap("Back");
 					await tap(ready);
 					await page.reload();
 					await enterName(page);
-					await tap("Continue");
+					await tap("Continue Rainbow Adventure");
 					await expect(page.locator("main h2")).toHaveText(q.prompt);
 					expect((await saved(page)).assignments).toEqual(original.assignments);
 					expect(
@@ -177,17 +179,19 @@ for (const [width, height] of [
 				if (starId === 2) {
 					await page.reload();
 					await enterName(page);
+					await tap("Continue Rainbow Adventure");
+				} else {
+					await tap("Continue");
 				}
-				await tap("Continue");
 				if (starId === 3) {
 					await tap("My garden");
-					await expect(page.locator(".seed-badge")).toContainText("3 seeds");
+					await expect(page.locator(".seed-badge")).toContainText("4 seeds");
 					await expect(
 						page.locator(".garden-badges .badge").nth(1),
 					).toContainText("3 stars");
 					await expect(page.locator(".plot.empty")).toHaveCount(8);
 					await tap("Home");
-					await tap("Continue");
+					await tap("Continue Rainbow Adventure");
 				}
 			}
 			await expect(page.getByRole("heading", { level: 1 })).toContainText(
@@ -199,28 +203,18 @@ for (const [width, height] of [
 			await expect(page.getByAltText("Gold star")).toHaveCount(5);
 			await checkLayout(page);
 			await tap("My garden");
-			await expect(page.locator(".seed-badge")).toContainText("5 seeds");
+			await expect(page.locator(".seed-badge")).toContainText("6 seeds");
 			await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
 				"5 stars",
 			);
 			await tap("Home");
 			await tap("My garden");
-			await expect(page.locator(".seed-badge")).toContainText("5 seeds");
+			await expect(page.locator(".seed-badge")).toContainText("6 seeds");
 			await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
 				"5 stars",
 			);
 			await tap("Home");
 			await tap("Play again");
-			await checkLayout(page);
-			await tap("Cancel");
-			expect((await saved(page)).collectedStarIds).toHaveLength(5);
-			await page.reload();
-			await enterName(page);
-			await tap("Play again");
-			await page
-				.getByRole("dialog")
-				.getByRole("button", { name: "Play again" })
-				.tap();
 			const next = await saved(page);
 			expect(next.collectedStarIds).toHaveLength(0);
 			expect(next.assignments.map((a) => a.questionId)).not.toEqual(
@@ -232,7 +226,7 @@ for (const [width, height] of [
 			);
 			await tap("Home");
 			await tap("My garden");
-			await expect(page.locator(".seed-badge")).toContainText("5 seeds");
+			await expect(page.locator(".seed-badge")).toContainText("6 seeds");
 			await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
 				"5 stars",
 			);
@@ -263,11 +257,11 @@ test("keyboard only and reduced motion", async ({ page }) => {
 		}
 		throw new Error(`Could not focus ${name}`);
 	}
-	await choose("Play");
+	await choose("Choose Your Adventure");
 	await expect(
-		page.getByRole("dialog", { name: "Ready to play?" }),
+		page.getByRole("heading", { name: "Choose Your Adventure" }),
 	).toBeVisible();
-	await choose("Play");
+	await choose("Rainbow Adventure. Mixed questions");
 	expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 	for (const a of (await saved(page)).assignments) {
 		await choose(`Star ${a.starId}: Ready`);
@@ -289,7 +283,7 @@ test("read/write failures leave an in-memory game and one notice", async ({
 	});
 	await page.goto("/");
 	await enterName(page);
-	await button(page, "Play").click();
+	await button(page, "Choose Your Adventure").click();
 	await confirmFirstPlay(page);
 	await button(page, "Star 1: Ready").click();
 	await expect(page.locator("aside")).toHaveCount(1);
@@ -302,7 +296,7 @@ test("browser Back, rapid clicks and a corrupt save", async ({ page }) => {
 	await page.evaluate((key) => localStorage.setItem(key, "{"), profilesKey);
 	await page.reload();
 	await enterName(page);
-	await button(page, "Play").click();
+	await button(page, "Choose Your Adventure").click();
 	await confirmFirstPlay(page);
 	await button(page, "Star 1: Ready").click();
 	const a = await saved(page);
@@ -368,7 +362,7 @@ test("creates two profiles, switches progress, and shows top 5 results", async (
 }) => {
 	await page.goto("/");
 	await enterName(page, "Maya", "Girl");
-	await button(page, "Play").click();
+	await button(page, "Choose Your Adventure").click();
 	await confirmFirstPlay(page);
 	await button(page, "Star 1: Ready").click();
 	const first = await saved(page);
@@ -382,7 +376,7 @@ test("creates two profiles, switches progress, and shows top 5 results", async (
 	await expect(page.getByRole("heading", { level: 1 })).toContainText("Ravi's");
 	await expect(page.getByAltText("Ravi in blue overalls")).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Play", exact: true }),
+		page.getByRole("button", { name: "Choose Your Adventure", exact: true }),
 	).toBeVisible();
 	await button(page, "Profiles").click();
 	await page
@@ -391,7 +385,7 @@ test("creates two profiles, switches progress, and shows top 5 results", async (
 		.click();
 	await expect(page.getByRole("heading", { level: 1 })).toContainText("Maya's");
 	await expect(page.getByAltText("Maya in sunny yellow")).toBeVisible();
-	await button(page, "Continue").click();
+	await button(page, "Continue Rainbow Adventure").click();
 	expect((await saved(page)).collectedStarIds).toEqual([1]);
 	const remaining = await saved(page);
 	for (const { starId, questionId } of remaining.assignments) {
@@ -412,7 +406,7 @@ test("creates two profiles, switches progress, and shows top 5 results", async (
 	await expect(
 		board.getByRole("button", { name: "Easy Top 5" }),
 	).toHaveAttribute("aria-pressed", "true");
-	await expect(board.locator(".score-mode")).toHaveText("Easy");
+	await expect(board.locator(".score-mode")).toContainText("Easy");
 	await expect(board.locator(".score-time")).toBeVisible();
 	await button(page, "Close").click();
 	await page.reload();
@@ -427,7 +421,7 @@ test("deletes a profile after confirmation and keeps the other profile", async (
 }) => {
 	await page.goto("/");
 	await enterName(page, "Maya", "Girl");
-	await button(page, "Play").click();
+	await button(page, "Choose Your Adventure").click();
 	await confirmFirstPlay(page);
 	await button(page, "Star 1: Ready").click();
 	const first = await saved(page);
@@ -513,8 +507,8 @@ test("deletes a profile after confirmation and keeps the other profile", async (
 test("medium uses a ten-second timer and one attempt", async ({ page }) => {
 	await page.goto("/");
 	await enterName(page, "Maya", "Girl");
+	await button(page, "Choose Your Adventure").click();
 	await button(page, "Medium, Ages 5–8").click();
-	await button(page, "Play").click();
 	await confirmFirstPlay(page);
 	await button(page, "Star 1: Ready").click();
 	await expect(page.getByRole("timer")).toBeVisible();
@@ -552,8 +546,8 @@ test("reopening a timed question continues the remaining time", async ({
 }) => {
 	await page.goto("/");
 	await enterName(page, "Maya", "Girl");
+	await button(page, "Choose Your Adventure").click();
 	await button(page, "Medium, Ages 5–8").click();
-	await button(page, "Play").click();
 	await confirmFirstPlay(page);
 	await button(page, "Star 1: Ready").click();
 	await expect(page.getByRole("timer")).toHaveText("10s");
@@ -562,7 +556,7 @@ test("reopening a timed question continues the remaining time", async ({
 	expect(beforeLeave).toMatch(/^[1-9]s$/);
 	await button(page, "Home").click();
 	await page.waitForTimeout(1200);
-	await button(page, "Continue").click();
+	await button(page, "Continue Rainbow Adventure").click();
 	const afterReturn = await page.getByRole("timer").innerText();
 	expect(afterReturn).toMatch(/^[1-9]s$/);
 	expect(Number.parseInt(afterReturn, 10)).toBeLessThanOrEqual(
@@ -571,12 +565,12 @@ test("reopening a timed question continues the remaining time", async ({
 	expect((await saved(page)).timerLeftMs).toBeLessThan(10000);
 });
 
-test("changing difficulty on Home applies to the resumed adventure", async ({
+test("changing difficulty mid-round asks before replacing the adventure", async ({
 	page,
 }) => {
 	await page.goto("/");
 	await enterName(page, "Maya", "Girl");
-	await button(page, "Play").click();
+	await button(page, "Choose Your Adventure").click();
 	await confirmFirstPlay(page);
 	await button(page, "Star 1: Ready").click();
 	const first = await saved(page);
@@ -586,10 +580,18 @@ test("changing difficulty on Home applies to the resumed adventure", async ({
 	).click();
 	await button(page, "Continue").click();
 	await button(page, "Home").click();
+	await button(page, "Choose Your Adventure").click();
 	await button(page, "Hard, Ages 9+").click();
-	await button(page, "Continue").click();
+	await button(page, "Maths Mountain. Counting & maths").click();
+	const confirm = page.getByRole("dialog", { name: "Start a new adventure?" });
+	await expect(confirm).toBeVisible();
+	await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+	expect((await saved(page)).collectedStarIds).toEqual([1]);
+	await button(page, "Maths Mountain. Counting & maths").click();
+	await confirm.getByRole("button", { name: "Start new", exact: true }).click();
 	const resumed = await saved(page);
 	expect(resumed.mode).toBe("hard");
+	expect(resumed.world).toBe("maths");
 	expect(resumed.collectedStarIds).toEqual([]);
 	expect(resumed.resolvedStarIds).toEqual([]);
 	await expect(
@@ -600,6 +602,7 @@ test("changing difficulty on Home applies to the resumed adventure", async ({
 	await expect(page.getByRole("timer")).toBeVisible();
 	const question = bank.get((await saved(page)).assignments[0].questionId);
 	expect(question?.mode).toBe("hard");
+	expect(question?.subject).toBe("maths");
 });
 
 test("celebration wait is excluded from the recorded completion time", async ({
@@ -607,7 +610,7 @@ test("celebration wait is excluded from the recorded completion time", async ({
 }) => {
 	await page.goto("/");
 	await enterName(page, "Maya", "Girl");
-	await button(page, "Play").click();
+	await button(page, "Choose Your Adventure").click();
 	await confirmFirstPlay(page);
 	const adventure = await saved(page);
 	for (const { starId, questionId } of adventure.assignments) {
@@ -640,23 +643,22 @@ test("celebration wait is excluded from the recorded completion time", async ({
 	expect(shown).toBe(formatTime(recorded));
 });
 
-test("first play asks to start, and finishing Easy offers Medium", async ({
+test("chooser opens from welcome, and finishing keeps the same world", async ({
 	page,
 }) => {
 	await page.goto("/");
 	await enterName(page, "Maya", "Girl");
-	await button(page, "Play").click();
-	const start = page.getByRole("dialog", { name: "Ready to play?" });
-	await expect(start).toBeVisible();
-	await expect(start.getByRole("heading")).toHaveText("Ready to play?");
-	await expect(start).not.toContainText("Play again");
-	await start.getByRole("button", { name: "Cancel", exact: true }).click();
-	await expect(start).toBeHidden();
+	await button(page, "Choose Your Adventure").click();
+	await expect(
+		page.getByRole("heading", { name: "Choose Your Adventure" }),
+	).toBeVisible();
+	await button(page, "Home").click();
 	await expect(page.getByRole("heading", { level: 1 })).toContainText("Maya's");
-	await button(page, "Play").click();
+	await button(page, "Choose Your Adventure").click();
 	await confirmFirstPlay(page);
 	const adventure = await saved(page);
 	expect(adventure.mode).toBe("easy");
+	expect(adventure.world).toBe("rainbow");
 	for (const { starId, questionId } of adventure.assignments) {
 		await button(page, `Star ${starId}: Ready`).click();
 		await button(page, bank.get(questionId)?.correct as string).click();
@@ -665,23 +667,17 @@ test("first play asks to start, and finishing Easy offers Medium", async ({
 	await expect(page.getByRole("heading", { level: 1 })).toContainText(
 		"Great job,",
 	);
-	await expect(button(page, "Play Medium")).toBeVisible();
+	await expect(button(page, "Choose Another Adventure")).toBeVisible();
 	await expect(button(page, "Play again")).toBeVisible();
-	await button(page, "Play Medium").click();
+	await button(page, "Play again").click();
 	const next = await saved(page);
-	expect(next.mode).toBe("medium");
+	expect(next.mode).toBe("easy");
+	expect(next.world).toBe("rainbow");
 	expect(next.collectedStarIds).toEqual([]);
 	expect(next.resolvedStarIds).toEqual([]);
 	await expect(
 		page.getByRole("button", { name: "Star 1: Ready" }),
 	).toBeVisible();
-	await button(page, "Star 1: Ready").click();
-	await expect(page.getByRole("timer")).toBeVisible();
-	await expect(page.getByRole("timer")).toHaveText(/^(10|[1-9])s$/);
-	await expect(button(page, "Read aloud")).toHaveCount(0);
-	expect(bank.get((await saved(page)).assignments[0].questionId)?.mode).toBe(
-		"medium",
-	);
 });
 
 test("easy read-aloud is optional, off by default, and speaks the question", async ({
@@ -698,7 +694,7 @@ test("easy read-aloud is optional, off by default, and speaks the question", asy
 	});
 	await page.goto("/");
 	await enterName(page, "Maya", "Girl");
-	await button(page, "Play").click();
+	await button(page, "Choose Your Adventure").click();
 	await confirmFirstPlay(page);
 	await button(page, "Star 1: Ready").click();
 	const prompt = await page.locator(".question h2").innerText();
@@ -730,7 +726,7 @@ test("easy read-aloud is optional, off by default, and speaks the question", asy
 	await toggle.click();
 	await expect(toggle).toHaveAttribute("aria-pressed", "false");
 	await button(page, "Home").click();
-	await button(page, "Continue").click();
+	await button(page, "Continue Rainbow Adventure").click();
 	await expect(button(page, "Read aloud")).toHaveAttribute(
 		"aria-pressed",
 		"false",
@@ -740,8 +736,8 @@ test("easy read-aloud is optional, off by default, and speaks the question", asy
 test("hard uses a ten-second timer without read-aloud", async ({ page }) => {
 	await page.goto("/");
 	await enterName(page, "Maya", "Girl");
+	await button(page, "Choose Your Adventure").click();
 	await button(page, "Hard, Ages 9+").click();
-	await button(page, "Play").click();
 	await confirmFirstPlay(page);
 	await button(page, "Star 1: Ready").click();
 	await expect(page.getByRole("timer")).toHaveText("10s");
@@ -753,7 +749,7 @@ test("easy explains the correct answer and still allows a retry", async ({
 }) => {
 	await page.goto("/");
 	await enterName(page, "Maya", "Girl");
-	await button(page, "Play").click();
+	await button(page, "Choose Your Adventure").click();
 	await confirmFirstPlay(page);
 	await button(page, "Star 1: Ready").click();
 	const adventure = await saved(page);
@@ -811,5 +807,7 @@ test("top 5 keeps a separate board for each difficulty", async ({ page }) => {
 	await expect(board.getByText(/3 stars/)).toBeVisible();
 	await expect(board.getByText(/5 stars/)).toHaveCount(0);
 	await board.getByRole("button", { name: "Medium Top 5" }).click();
-	await expect(board).toContainText("Finish a Medium game to record a score.");
+	await expect(board).toContainText(
+		"Finish a Medium Rainbow Adventure game to record a score.",
+	);
 });

@@ -1,3 +1,5 @@
+import type { WorldId } from "./questions";
+
 export const seedTypes = ["rose", "daisy", "sunflower"] as const;
 export type SeedType = (typeof seedTypes)[number];
 
@@ -48,6 +50,7 @@ export type GardenState = {
 	activePatchId: string;
 	rewardedEvents: string[];
 	celebratedUnlocks: DecorationId[];
+	starterGiftGranted: boolean;
 	revision: number;
 };
 
@@ -101,6 +104,7 @@ export function emptyGarden(): GardenState {
 		activePatchId: patch.id,
 		rewardedEvents: [],
 		celebratedUnlocks: [],
+		starterGiftGranted: false,
 		revision: 0,
 	};
 }
@@ -115,6 +119,33 @@ export function rewardEventKey(roundId: string, starId: number): string {
 
 export function nextSeedType(newRewards: number): SeedType {
 	return seedTypes[newRewards % seedTypes.length] as SeedType;
+}
+
+export function seedForWorld(
+	world: WorldId | undefined,
+	newRewards: number,
+	legacyMixed = false,
+): SeedType {
+	if (!world || world === "rainbow" || legacyMixed)
+		return nextSeedType(newRewards);
+	if (world === "maths") return "sunflower";
+	if (world === "shapes" || world === "words") return "daisy";
+	if (world === "logic") return "rose";
+	return nextSeedType(newRewards);
+}
+
+export function isPristineGarden(garden: GardenState): boolean {
+	return (
+		garden.stars === 0 &&
+		garden.newRewards === 0 &&
+		seedTotal(garden) === 0 &&
+		garden.rewardedEvents.length === 0 &&
+		garden.patches.every(
+			(patch) =>
+				patch.decorations.length === 0 &&
+				patch.plots.every((plot) => plot.stage === "empty"),
+		)
+	);
 }
 
 export function unlockedDecorations(stars: number): DecorationId[] {
@@ -157,9 +188,10 @@ export function gardenInstruction(
 	const sprouts = patch.plots.some((plot) => plot.stage === "sprout");
 	const blooms = patch.plots.some((plot) => plot.stage === "bloomed");
 	if (seedTotal(garden) === 0 && !sprouts && !blooms)
-		return "Play to earn seeds.";
-	if (selected && empty) return "Tap an empty plot to plant.";
-	if (!selected && seedTotal(garden) > 0 && empty) return "Choose a seed.";
+		return "Play & earn seeds.";
+	if (selected && empty) return "Tap a spot to plant a seed!";
+	if (!selected && seedTotal(garden) > 0 && empty)
+		return "Tap a spot to plant a seed!";
 	if (sprouts) return "Tap a sprout to water it.";
 	if (!empty && canAddPatch(garden) && patch.id === latestPatch(garden).id)
 		return "This patch is full. You can start a new patch.";
@@ -178,13 +210,15 @@ export function applyStarReward(
 	garden: GardenState,
 	roundId: string,
 	starId: number,
+	world?: WorldId,
+	legacyMixed = false,
 ): { garden: GardenState; awarded: SeedType | null; unlocks: DecorationId[] } {
 	if (!roundId || starId < 1 || starId > 5)
 		return { garden, awarded: null, unlocks: [] };
 	const key = rewardEventKey(roundId, starId);
 	if (garden.rewardedEvents.includes(key))
 		return { garden, awarded: null, unlocks: [] };
-	const awarded = nextSeedType(garden.newRewards);
+	const awarded = seedForWorld(world, garden.newRewards, legacyMixed);
 	const stars = garden.stars + 1;
 	const before = new Set(unlockedDecorations(garden.stars));
 	const unlocks = unlockedDecorations(stars).filter((id) => !before.has(id));
@@ -205,13 +239,15 @@ export function grantCollectedStars(
 	garden: GardenState,
 	roundId: string | undefined,
 	collectedStarIds: readonly number[],
+	world?: WorldId,
+	legacyMixed = false,
 ): { garden: GardenState; awarded: SeedType | null; unlocks: DecorationId[] } {
 	if (!roundId) return { garden, awarded: null, unlocks: [] };
 	let next = garden;
 	let awarded: SeedType | null = null;
 	const unlocks: DecorationId[] = [];
 	for (const starId of collectedStarIds) {
-		const result = applyStarReward(next, roundId, starId);
+		const result = applyStarReward(next, roundId, starId, world, legacyMixed);
 		next = result.garden;
 		if (result.awarded) awarded = result.awarded;
 		unlocks.push(...result.unlocks);
@@ -228,6 +264,26 @@ export function markCelebrated(
 	] as DecorationId[];
 	if (next.length === garden.celebratedUnlocks.length) return garden;
 	return bump({ ...garden, celebratedUnlocks: next });
+}
+
+export function grantStarterGift(garden: GardenState): {
+	garden: GardenState;
+	granted: boolean;
+} {
+	if (garden.starterGiftGranted) return { garden, granted: false };
+	if (!isPristineGarden(garden))
+		return {
+			garden: bump({ ...garden, starterGiftGranted: true }),
+			granted: false,
+		};
+	return {
+		granted: true,
+		garden: bump({
+			...garden,
+			starterGiftGranted: true,
+			seeds: { ...garden.seeds, rose: garden.seeds.rose + 1 },
+		}),
+	};
 }
 
 export function plantSeed(
@@ -382,6 +438,7 @@ export function recoverGarden(value: unknown): GardenState {
 		patches?: unknown;
 		rewardedEvents?: unknown;
 		celebratedUnlocks?: unknown;
+		starterGiftGranted?: unknown;
 	};
 	const stars = asCount(data.stars);
 	const seeds = emptySeeds();
@@ -426,7 +483,7 @@ export function recoverGarden(value: unknown): GardenState {
 				),
 			]
 		: unlockedDecorations(stars);
-	return {
+	const recovered: GardenState = {
 		schemaVersion: 1,
 		stars,
 		seeds,
@@ -435,8 +492,12 @@ export function recoverGarden(value: unknown): GardenState {
 		activePatchId,
 		rewardedEvents,
 		celebratedUnlocks,
+		starterGiftGranted: data.starterGiftGranted === true,
 		revision: asCount(data.revision),
 	};
+	if (!recovered.starterGiftGranted && !isPristineGarden(recovered))
+		recovered.starterGiftGranted = true;
+	return recovered;
 }
 
 export function migrateLegacyGarden(options: {
@@ -470,6 +531,7 @@ export function migrateLegacyGarden(options: {
 		patches: [patch],
 		rewardedEvents,
 		celebratedUnlocks: unlockedDecorations(credit),
+		starterGiftGranted: credit > 0,
 	};
 }
 

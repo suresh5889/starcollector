@@ -1,9 +1,7 @@
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
 	BloomArt,
 	DecorationArt,
-	PacketShell,
-	PicketFence,
 	SeedFlower,
 	SeedPouch,
 	WateringCan,
@@ -47,7 +45,6 @@ function PlotFace({ plot }: { plot: Plot }) {
 				</span>
 			</>
 		);
-	if (plot.species === "rose") return <Art name="red-flower" alt="" />;
 	return <BloomArt species={plot.species} />;
 }
 
@@ -58,6 +55,7 @@ type Props = {
 	sound: ReactNode;
 	notice: string;
 	happy: boolean;
+	giftPrompt: boolean;
 	onHome: () => void;
 	onPlay: () => void;
 	onSelectPatch: (patchId: string) => void;
@@ -67,6 +65,7 @@ type Props = {
 	onBloomTap: (species: SeedType) => void;
 	onToggleDecoration: (id: DecorationId) => void;
 	onNeedSeed: () => void;
+	onDismissGift: () => void;
 };
 
 export function MyGarden({
@@ -76,6 +75,7 @@ export function MyGarden({
 	sound,
 	notice,
 	happy,
+	giftPrompt,
 	onHome,
 	onPlay,
 	onSelectPatch,
@@ -85,9 +85,14 @@ export function MyGarden({
 	onBloomTap,
 	onToggleDecoration,
 	onNeedSeed,
+	onDismissGift,
 }: Props) {
 	const [selected, setSelected] = useState<SeedType | null>(null);
 	const [decorating, setDecorating] = useState(false);
+	const [pouchOpen, setPouchOpen] = useState(() => seedTotal(garden) > 0);
+	const [pickerPlot, setPickerPlot] = useState<string | null>(null);
+	const [sparklePlot, setSparklePlot] = useState<string | null>(null);
+	const decorateClose = useRef<HTMLButtonElement>(null);
 	const patch = activePatch(garden);
 	const patchIndex = garden.patches.findIndex((entry) => entry.id === patch.id);
 	const unlocked = unlockedDecorations(garden.stars);
@@ -95,36 +100,65 @@ export function MyGarden({
 	const showNewPatch =
 		canAddPatch(garden) && patch.id === latestPatch(garden).id;
 	const seeds = seedTotal(garden);
-
 	const selectedLabel = useMemo(
 		() => (selected ? seedLabels[selected] : ""),
 		[selected],
 	);
 
+	useEffect(() => {
+		if (decorating) decorateClose.current?.focus();
+	}, [decorating]);
+
+	useEffect(() => {
+		if (seedTotal(garden) > 0) setPouchOpen(true);
+	}, [garden]);
+
+	useEffect(() => {
+		if (!sparklePlot) return;
+		const timer = window.setTimeout(() => setSparklePlot(null), 900);
+		return () => window.clearTimeout(timer);
+	}, [sparklePlot]);
+
 	function chooseSeed(species: SeedType) {
 		if (garden.seeds[species] < 1) return;
-		setSelected((current) => (current === species ? current : species));
+		setSelected(species);
+		setPouchOpen(true);
+		if (pickerPlot) {
+			onPlant(pickerPlot, species);
+			setPickerPlot(null);
+			setSelected(null);
+			setPouchOpen(false);
+		}
 	}
 
 	function tapPlot(plot: Plot) {
 		if (plot.stage === "empty") {
-			if (!selected) {
+			if (seedTotal(garden) === 0) {
 				onNeedSeed();
+				return;
+			}
+			if (!selected) {
+				setPickerPlot(plot.id);
+				setPouchOpen(true);
 				return;
 			}
 			onPlant(plot.id, selected);
 			if (garden.seeds[selected] <= 1) setSelected(null);
+			setPickerPlot(null);
 			return;
 		}
 		if (plot.stage === "sprout") {
 			onWater(plot.id);
 			return;
 		}
+		setSparklePlot(plot.id);
 		onBloomTap(plot.species);
 	}
 
+	const picker = pouchOpen || Boolean(pickerPlot);
+
 	return (
-		<div className="my-garden">
+		<div className="my-garden living-garden">
 			<header className="garden-head">
 				<div className="tools">
 					<button
@@ -138,7 +172,11 @@ export function MyGarden({
 					{sound}
 				</div>
 				<div className="garden-title">
-					<h1 className="sign" tabIndex={-1}>
+					<p className="garden-brand">
+						<span aria-hidden="true">★</span> Star Collector{" "}
+						<span aria-hidden="true">★</span>
+					</p>
+					<h1 className="garden-wood" tabIndex={-1}>
 						My Garden
 					</h1>
 					<p className="garden-welcome">
@@ -146,10 +184,19 @@ export function MyGarden({
 					</p>
 				</div>
 				<div className="garden-badges">
-					<div className="badge seed-badge">
+					<button
+						type="button"
+						className="badge seed-badge"
+						aria-expanded={picker}
+						aria-label={`Seed pouch, ${seeds} ${seeds === 1 ? "seed" : "seeds"}`}
+						onClick={() => {
+							setPouchOpen((open) => !open);
+							if (pouchOpen) setPickerPlot(null);
+						}}
+					>
 						<SeedPouch />
 						{seeds} {seeds === 1 ? "seed" : "seeds"}
-					</div>
+					</button>
 					<div className="badge">
 						<Art name="star" />
 						{garden.stars} {garden.stars === 1 ? "star" : "stars"}
@@ -185,7 +232,7 @@ export function MyGarden({
 					</button>
 				</div>
 			)}
-			<div className="garden-stage">
+			<div className="living-scene">
 				<div className={`garden-explorer ${happy ? "happy" : ""}`}>
 					<Explorer
 						character={character}
@@ -196,82 +243,102 @@ export function MyGarden({
 						<WateringCan pouring={happy} />
 					</span>
 				</div>
-				<div className="garden-beds">
-					<span className="picket-fence">
-						<PicketFence />
-					</span>
-					<div className="plot-grid">
-						{patch.plots.map((plot, index) => (
-							<button
-								key={plot.id}
-								type="button"
-								className={`plot ${plot.stage}`}
-								aria-label={plotLabel(plot, index)}
-								onClick={() => tapPlot(plot)}
-							>
-								<span className="plot-soil" />
-								<PlotFace plot={plot} />
-							</button>
-						))}
-					</div>
-					<div className="garden-decor" aria-hidden="true">
-						{patch.decorations.includes("butterfly") && (
-							<span className="decor butterfly">
-								<DecorationArt id="butterfly" />
-							</span>
-						)}
-						{patch.decorations.includes("birdhouse") && (
-							<span className="decor birdhouse">
-								<DecorationArt id="birdhouse" />
-							</span>
-						)}
-						{patch.decorations.includes("stepping-stones") && (
-							<span className="decor stones">
-								<DecorationArt id="stepping-stones" />
-							</span>
-						)}
-					</div>
+				<div className="plot-anchors">
+					{patch.plots.map((plot, index) => (
+						<button
+							key={plot.id}
+							type="button"
+							className={`plot ${plot.stage}${sparklePlot === plot.id ? " sparkle" : ""}`}
+							aria-label={plotLabel(plot, index)}
+							onClick={() => tapPlot(plot)}
+						>
+							<span className="plot-soil" />
+							<PlotFace plot={plot} />
+						</button>
+					))}
+				</div>
+				<div className="garden-decor" aria-hidden="true">
+					<span className="ambient bird">🐦</span>
+					<span className="ambient fly">🦋</span>
+					{patch.decorations.includes("butterfly") && (
+						<span className="decor butterfly">
+							<DecorationArt id="butterfly" />
+						</span>
+					)}
+					{patch.decorations.includes("birdhouse") && (
+						<span className="decor birdhouse">
+							<DecorationArt id="birdhouse" />
+						</span>
+					)}
+					{patch.decorations.includes("stepping-stones") && (
+						<span className="decor stones">
+							<DecorationArt id="stepping-stones" />
+						</span>
+					)}
 				</div>
 			</div>
-			<p className="garden-hint" role="status">
-				{instruction}
-				{selectedLabel ? ` ${selectedLabel} is ready.` : ""}
-			</p>
-			<div className="garden-tray">
-				<p className="choose-seed">
-					<Art name="sprout" alt="" />
-					Choose a seed
-				</p>
-				<div className="seed-row">
-					{seedTypes.map((species) => {
-						const count = garden.seeds[species];
-						const pressed = selected === species;
-						return (
-							<button
-								key={species}
-								type="button"
-								className={`seed-packet ${species}${pressed ? " selected" : ""}`}
-								aria-pressed={pressed}
-								aria-label={`${seedLabels[species]} seeds, ${count} available`}
-								disabled={count < 1}
-								onClick={() => chooseSeed(species)}
-							>
-								<PacketShell species={species} />
-								<SeedFlower species={species} />
-								<b>{seedLabels[species]}</b>
-								<small>×{count}</small>
-								{pressed && <Icon name="check" />}
-							</button>
-						);
-					})}
+			{giftPrompt && (
+				<div className="gift-prompt" role="status">
+					<p>Your first seed is a gift! Tap a spot to plant.</p>
+					<button type="button" className="primary" onClick={onDismissGift}>
+						OK
+					</button>
 				</div>
-				<div className="garden-actions">
+			)}
+			<div className="garden-dock">
+				<div className="garden-pouch">
+					<button
+						type="button"
+						className="badge pouch-toggle"
+						aria-expanded={picker}
+						aria-label="Open seed pouch"
+						onClick={() => {
+							setPouchOpen((open) => !open);
+							if (pouchOpen) setPickerPlot(null);
+						}}
+					>
+						<SeedPouch />
+						Seed pouch
+					</button>
+					{picker && (
+						<div
+							className="seed-sheet"
+							role="dialog"
+							aria-label="Choose a seed"
+						>
+							{seedTypes.map((species) => {
+								const count = garden.seeds[species];
+								const pressed = selected === species;
+								return (
+									<button
+										key={species}
+										type="button"
+										className={`seed-packet ${species}${pressed ? " selected" : ""}`}
+										aria-pressed={pressed}
+										aria-label={`${seedLabels[species]} seeds, ${count} available`}
+										disabled={count < 1}
+										onClick={() => chooseSeed(species)}
+									>
+										<SeedFlower species={species} />
+										<b>{seedLabels[species]}</b>
+										<small>×{count}</small>
+									</button>
+								);
+							})}
+						</div>
+					)}
+				</div>
+				<p className="garden-hint" role="status">
+					{instruction}
+					{selectedLabel ? ` ${selectedLabel} is ready.` : ""}
+				</p>
+				<div className="garden-actions living-actions">
 					<button
 						type="button"
 						className="decorate-btn"
 						onClick={() => setDecorating(true)}
 					>
-						<DecorationArt id="butterfly" />
+						<span aria-hidden="true">🎨</span>
 						Decorate
 					</button>
 					{showNewPatch && (
@@ -326,6 +393,7 @@ export function MyGarden({
 						})}
 					</div>
 					<button
+						ref={decorateClose}
 						type="button"
 						className="primary"
 						onClick={() => setDecorating(false)}

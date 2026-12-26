@@ -1,19 +1,132 @@
 export const categories = ["colour", "shape", "counting", "pattern"] as const;
 export const modes = ["easy", "medium", "hard"] as const;
+export const subjects = [
+	"maths",
+	"shapes",
+	"logic",
+	"colours",
+	"words",
+] as const;
+export const worldIds = [...subjects, "rainbow"] as const;
 export type Mode = (typeof modes)[number];
+export type Subject = (typeof subjects)[number];
+export type WorldId = (typeof worldIds)[number];
 export type Question = {
 	id: string;
 	mode: Mode;
 	category: (typeof categories)[number];
+	subject: Subject;
 	prompt: string;
 	options: [string, string, string];
 	correct: string;
 	hint: string;
 	items?: string[];
 };
+type RawQuestion = Omit<Question, "subject">;
+
+export const worldLabels: Record<
+	WorldId,
+	{ name: string; description: string; short: string }
+> = {
+	maths: {
+		name: "Maths Mountain",
+		description: "Counting & maths",
+		short: "Learn Counting",
+	},
+	shapes: {
+		name: "Shape Island",
+		description: "Shapes & space",
+		short: "Learn Shapes",
+	},
+	logic: {
+		name: "Puzzle Forest",
+		description: "Patterns & logic",
+		short: "Learn Logic",
+	},
+	colours: {
+		name: "Colour Valley",
+		description: "Colours & visual recognition",
+		short: "Learn Colours",
+	},
+	words: {
+		name: "Word Wonderland",
+		description: "Letters & words",
+		short: "Learn Words",
+	},
+	rainbow: {
+		name: "Rainbow Adventure",
+		description: "Mixed questions",
+		short: "Learn Mixed questions",
+	},
+};
+
+export function isSubject(value: unknown): value is Subject {
+	return subjects.includes(value as Subject);
+}
+
+export function isWorldId(value: unknown): value is WorldId {
+	return worldIds.includes(value as WorldId);
+}
+
+export function classifySubject(question: RawQuestion): Subject {
+	const prompt = question.prompt.toLowerCase();
+	if (question.category === "counting") return "maths";
+	if (question.category === "colour") {
+		if (
+			/appears most often|appears only once|see twice|first in this row|last in this row/.test(
+				prompt,
+			)
+		)
+			return "logic";
+		if (/how many colours/.test(prompt)) return "maths";
+		return "colours";
+	}
+	if (question.category === "shape") {
+		if (/different from the other|appears twice|appears most/.test(prompt))
+			return "logic";
+		if (/how many (round )?shapes|how many shapes have/.test(prompt))
+			return "maths";
+		return "shapes";
+	}
+	if (
+		/which word begins|which word ends|begins with|ends with|opposite of|vowel|plural|rhymes|palindrome|same backwards|synonym|antonym|syllable|compound word|spelled correctly|homophone|prefix|suffix|past tense|adjective|conjunction/.test(
+			prompt,
+		)
+	)
+		return "words";
+	if (/which word does not belong/.test(prompt)) return "logic";
+	if (/which letter comes (after|before|first)/.test(prompt)) return "words";
+	if (
+		/what comes next\? a, b, c|what comes next\? z, y, x|finish: z, y, x/.test(
+			prompt,
+		)
+	)
+		return "words";
+	if (/finish: a, b, a, b/.test(prompt)) return "logic";
+	if (/finish: a, c, e|finish: b, d, f/.test(prompt)) return "logic";
+	if (/if a=/.test(prompt) || /which letter is missing/.test(prompt))
+		return "logic";
+	if (/even|odd|prime|divisible/.test(prompt)) return "maths";
+	if (/how many months have/.test(prompt)) return "maths";
+	if (/two months after|two days before/.test(prompt)) return "maths";
+	if (/which month comes|which day comes|what comes next\? monday/.test(prompt))
+		return "logic";
+	if (/not a unit of length/.test(prompt)) return "maths";
+	if (
+		/which number does not belong|which number continues|which number is missing|which is missing/.test(
+			prompt,
+		)
+	)
+		return "logic";
+	if (
+		/what comes next|finish the|finish:|picture appears only once/.test(prompt)
+	)
+		return "logic";
+	return "logic";
+}
 
 // Each option's stable, unique label within its question is also its ID.
-export const questions: Question[] = [
+const rawQuestions: RawQuestion[] = [
 	{
 		id: "C01",
 		mode: "easy",
@@ -5666,7 +5779,120 @@ export const questions: Question[] = [
 		correct: "Kilogram",
 		hint: "Two measure length.",
 	},
+	{
+		id: "HW01",
+		mode: "hard",
+		category: "pattern",
+		prompt: "Which word is a synonym of enormous?",
+		options: ["Tiny", "Huge", "Narrow"],
+		correct: "Huge",
+		hint: "A synonym means almost the same.",
+	},
+	{
+		id: "HW02",
+		mode: "hard",
+		category: "pattern",
+		prompt: "Which word is an antonym of ancient?",
+		options: ["Old", "Historic", "Modern"],
+		correct: "Modern",
+		hint: "An antonym is the opposite.",
+	},
+	{
+		id: "HW03",
+		mode: "hard",
+		category: "pattern",
+		prompt: "Which prefix means not or opposite?",
+		options: ["re-", "un-", "pre-"],
+		correct: "un-",
+		hint: "Unhappy means not happy.",
+	},
+	{
+		id: "HW04",
+		mode: "hard",
+		category: "pattern",
+		prompt: "Which word is spelled correctly?",
+		options: ["Necesary", "Necessary", "Neccessary"],
+		correct: "Necessary",
+		hint: "One c and two s letters.",
+	},
+	{
+		id: "HW05",
+		mode: "hard",
+		category: "pattern",
+		prompt: "Which word is a homophone of pair?",
+		options: ["Pear", "Peer", "Pier"],
+		correct: "Pear",
+		hint: "It sounds the same but means a fruit.",
+	},
+	{
+		id: "HW06",
+		mode: "hard",
+		category: "pattern",
+		prompt: "How many syllables are in elephant?",
+		options: ["2", "3", "4"],
+		correct: "3",
+		hint: "El-e-phant.",
+	},
+	{
+		id: "HW07",
+		mode: "hard",
+		category: "pattern",
+		prompt: "Which is a compound word?",
+		options: ["Happy", "Sunflower", "Quickly"],
+		correct: "Sunflower",
+		hint: "Two smaller words joined together.",
+	},
+	{
+		id: "HW08",
+		mode: "hard",
+		category: "pattern",
+		prompt: "Which suffix turns happy into a noun?",
+		options: ["-ly", "-ness", "-er"],
+		correct: "-ness",
+		hint: "Happiness is the noun.",
+	},
+	{
+		id: "HW09",
+		mode: "hard",
+		category: "pattern",
+		prompt: "Which word is an adjective?",
+		options: ["Run", "Brilliant", "Quickly"],
+		correct: "Brilliant",
+		hint: "An adjective describes a noun.",
+	},
+	{
+		id: "HW10",
+		mode: "hard",
+		category: "pattern",
+		prompt: "What is the past tense of begin?",
+		options: ["Beginned", "Begun", "Began"],
+		correct: "Began",
+		hint: "Yesterday I began my work.",
+	},
+	{
+		id: "HW11",
+		mode: "hard",
+		category: "pattern",
+		prompt: "Which word is a conjunction?",
+		options: ["Because", "Table", "Quickly"],
+		correct: "Because",
+		hint: "It joins parts of a sentence.",
+	},
+	{
+		id: "HW12",
+		mode: "hard",
+		category: "pattern",
+		prompt: "Which word has a silent letter?",
+		options: ["Cat", "Knight", "Sun"],
+		correct: "Knight",
+		hint: "The k is not spoken.",
+	},
 ];
+
+export const questions: Question[] = rawQuestions.map((question) => ({
+	...question,
+	subject: classifySubject(question),
+}));
 
 export const bank = new Map(questions.map((q) => [q.id, q]));
 
@@ -5674,6 +5900,56 @@ export function questionsFor(mode: Mode): Question[] {
 	return questions.filter((q) => q.mode === mode);
 }
 
+export function questionsForWorld(mode: Mode, world: WorldId): Question[] {
+	if (world === "rainbow") return questionsFor(mode);
+	return questions.filter((q) => q.mode === mode && q.subject === world);
+}
+
+export function subjectPool(mode: Mode, subject: Subject): Question[] {
+	return questions.filter((q) => q.mode === mode && q.subject === subject);
+}
+
 export function timedMode(mode: Mode): boolean {
 	return mode !== "easy";
+}
+
+export function validateBank(): string[] {
+	const errors: string[] = [];
+	const ids = new Set<string>();
+	for (const question of questions) {
+		if (ids.has(question.id)) errors.push(`Duplicate ID ${question.id}`);
+		ids.add(question.id);
+		if (!isSubject(question.subject))
+			errors.push(`${question.id} has no canonical subject`);
+		if (new Set(question.options).size !== 3)
+			errors.push(`${question.id} needs three distinct options`);
+		if (!question.options.includes(question.correct))
+			errors.push(`${question.id} correct answer is not an option`);
+	}
+	for (const id of [
+		"C01",
+		"P01",
+		"P03",
+		"EP08",
+		"K2-M-P14",
+		"HP18",
+		"HP07",
+		"K2-H-P25",
+	]) {
+		if (!bank.has(id)) errors.push(`Missing original ID ${id}`);
+	}
+	if (questions.filter((q) => !q.id.startsWith("HW")).length !== 600)
+		errors.push("All 600 original IDs must be retained");
+	for (const mode of modes) {
+		for (const subject of subjects) {
+			const pool = subjectPool(mode, subject);
+			if (pool.length < 15)
+				errors.push(
+					`${mode} ${subject} has ${pool.length} questions; need at least 15`,
+				);
+			if (new Set(pool.map((q) => q.id)).size !== pool.length)
+				errors.push(`${mode} ${subject} has duplicate IDs`);
+		}
+	}
+	return errors;
 }

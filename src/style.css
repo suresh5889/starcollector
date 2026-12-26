@@ -1635,14 +1635,21 @@ aside {
 }
 
 /* Interactive My Garden */
-.scene.flowers {
+.scene.flowers,
+.scene.chooser {
 	container-type: normal;
-	overflow: visible;
+	overflow: auto;
 	height: auto;
 	max-height: none;
 	min-height: 100dvh;
-	background-image: url("./art/clearing.webp");
 	background-size: cover;
+	background-position: center;
+}
+.scene.flowers {
+	background-image: url("./art/garden-bg.webp");
+}
+.scene.chooser {
+	background-image: url("./art/worlds-bg.webp");
 }
 .my-garden {
 	display: flex;
@@ -2059,5 +2066,462 @@ aside {
 @media (prefers-reduced-motion: reduce) {
 	.garden-explorer.happy .explorer img {
 		animation: none;
+	}
+}
+
+/* Choose Your Adventure */
+.learning-worlds {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-height: 100dvh;
+	padding: max(10px, env(safe-area-inset-top)) 12px
+		max(20px, env(safe-area-inset-bottom));
+}
+.scene.chooser header.worlds-head {
+	position: relative;
+	inset: auto;
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	align-items: center;
+	gap: 8px;
+	z-index: 2;
+}
+.worlds-title {
+	margin: 0;
+	padding: 0.28em 0.7em;
+	border-radius: 22px;
+	background: linear-gradient(#c9843a, #8a4e1d);
+	color: #fff8e8;
+	border: 4px solid #f3d7a4;
+	box-shadow:
+		0 4px 0 #6a3814,
+		0 8px 14px #43240755;
+	font-size: clamp(20px, 3.2vw, 38px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.35em;
+	text-shadow: 0 2px 0 #5a2e12;
+}
+.worlds-star {
+	color: #ffd24a;
+}
+.worlds-modes {
+	display: flex;
+	justify-content: center;
+	gap: 0;
+	margin: 0 auto;
+	padding: 4px;
+	border: 3px solid #fff7d9;
+	border-radius: 999px;
+	background: #fff4d8;
+	width: min(100%, 420px);
+	z-index: 2;
+}
+.worlds-modes button {
+	flex: 1;
+	min-height: 48px;
+	border-radius: 999px;
+	box-shadow: none;
+	background: transparent;
+	border-color: transparent;
+	font-size: clamp(16px, 2.6vw, 24px);
+}
+.worlds-modes button[aria-pressed="true"] {
+	background: linear-gradient(#49ac09, #176d0a);
+	color: white;
+	border-color: #fff7bd;
+}
+.mode-check {
+	font-size: 0.9em;
+}
+.continue-world {
+	align-self: center;
+	min-height: 52px;
+	font-size: clamp(18px, 3vw, 28px);
+}
+.worlds-stage {
+	display: grid;
+	grid-template-columns: minmax(110px, 18%) 1fr;
+	gap: 10px;
+	align-items: end;
+	flex: 1;
+}
+.worlds-explorer {
+	height: min(46vh, 380px);
+	pointer-events: none;
+}
+.worlds-explorer .explorer {
+	position: relative;
+	left: auto;
+	bottom: auto;
+	height: 100%;
+	translate: none;
+}
+.world-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+.world-card {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	justify-content: flex-start;
+	padding: 8px;
+	min-height: 168px;
+	border-radius: 24px;
+	background: #fffdf6;
+	border: 4px solid #fff;
+	box-shadow:
+		0 5px 0 #d7b07a,
+		0 10px 16px #43240740;
+	gap: 6px;
+}
+.world-card:active:enabled {
+	transform: scale(0.98);
+}
+.world-art {
+	width: 100%;
+	height: clamp(88px, 15vw, 148px);
+	object-fit: cover;
+	border-radius: 16px;
+	pointer-events: none;
+}
+.world-copy {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	text-align: left;
+}
+.world-icon {
+	font-size: 1.3em;
+	line-height: 1;
+}
+.world-copy b {
+	display: block;
+	font-size: clamp(15px, 1.8vw, 22px);
+}
+.world-copy small {
+	display: block;
+	font:
+		800 clamp(12px, 1.5vw, 15px) / 1.1 Nunito,
+		sans-serif;
+	color: #6a4a28;
+}
+.worlds-stars {
+	text-align: center;
+	font-size: clamp(14px, 2.2vw, 18px);
+	background: #fffdf6cc;
+	border-radius: 999px;
+	padding: 6px 12px;
+	align-self: center;
+}
+.board-worlds {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Living garden */
+.living-garden {
+	min-height: 100dvh;
+}
+.living-garden .garden-brand {
+	margin: 0;
+	padding: 0.15em 0.7em;
+	border-radius: 999px;
+	background: #6b3ad6;
+	color: white;
+	font-size: clamp(14px, 2.2vw, 20px);
+}
+.living-garden .garden-wood {
+	margin: 0;
+	padding: 0.2em 0.8em;
+	border-radius: 16px;
+	background: linear-gradient(#c9843a, #8a4e1d);
+	color: #fff8e8;
+	border: 3px solid #f3d7a4;
+	font-size: clamp(24px, 4vw, 40px);
+}
+.living-scene {
+	position: relative;
+	flex: 1;
+	min-height: min(58dvh, 520px);
+	border-radius: 24px;
+	overflow: hidden;
+	background: url("./art/garden-bg.webp") center / cover no-repeat;
+}
+.living-scene .garden-explorer {
+	position: absolute;
+	left: 3%;
+	bottom: 10%;
+	width: min(18vw, 160px);
+	height: min(26vh, 220px);
+	z-index: 3;
+	pointer-events: none;
+}
+.plot-anchors {
+	position: absolute;
+	inset: 0;
+	z-index: 4;
+}
+.living-garden .plot {
+	position: absolute;
+	width: clamp(68px, 10vw, 112px);
+	height: clamp(68px, 10vw, 112px);
+	transform: translate(-50%, -50%);
+	z-index: 4;
+}
+@media (hover: hover) {
+	.living-garden .plot:hover:enabled {
+		transform: translate(-50%, calc(-50% - 3px));
+	}
+}
+.living-garden .plot:active:enabled {
+	transform: translate(-50%, -50%) scale(0.96);
+}
+.living-garden .plot:nth-child(1) {
+	left: 30%;
+	top: 46%;
+}
+.living-garden .plot:nth-child(2) {
+	left: 46%;
+	top: 38%;
+}
+.living-garden .plot:nth-child(3) {
+	left: 60%;
+	top: 44%;
+}
+.living-garden .plot:nth-child(4) {
+	left: 26%;
+	top: 64%;
+}
+.living-garden .plot:nth-child(5) {
+	left: 42%;
+	top: 58%;
+}
+.living-garden .plot:nth-child(6) {
+	left: 56%;
+	top: 62%;
+}
+.living-garden .plot:nth-child(7) {
+	left: 34%;
+	top: 78%;
+}
+.living-garden .plot:nth-child(8) {
+	left: 50%;
+	top: 76%;
+}
+.living-garden .plot-soil {
+	inset: 42% 6% 6%;
+	border-radius: 50%;
+	border: 5px solid #d9c39a;
+	box-shadow:
+		inset 0 8px 10px #3b210c66,
+		0 4px 0 #b08958;
+}
+.living-garden .plot-plus {
+	margin-top: 22px;
+}
+.living-garden .plot img,
+.living-garden .plot .bloom-art {
+	width: 72%;
+	height: 80%;
+	margin-bottom: 6px;
+}
+.living-garden .plot.sparkle .bloom-art {
+	filter: drop-shadow(0 0 8px #ffe27a);
+}
+.living-garden .garden-decor .ambient {
+	position: absolute;
+	font-size: 28px;
+	animation: drift 8s ease-in-out infinite;
+}
+.living-garden .garden-decor .bird {
+	top: 16%;
+	right: 28%;
+}
+.living-garden .garden-decor .fly {
+	top: 24%;
+	left: 52%;
+}
+.living-garden .garden-decor .butterfly {
+	top: 10%;
+	right: 10%;
+}
+.living-garden .garden-decor .birdhouse {
+	top: 8%;
+	left: 12%;
+}
+.living-garden .garden-decor .stones {
+	bottom: 22%;
+	left: 38%;
+	width: 92px;
+}
+.garden-dock {
+	display: grid;
+	grid-template-columns: minmax(180px, 240px) 1fr auto;
+	align-items: end;
+	gap: 10px;
+}
+.garden-pouch {
+	display: grid;
+	gap: 8px;
+}
+.pouch-toggle {
+	justify-self: start;
+}
+.seed-sheet {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 6px;
+	padding: 8px;
+	border-radius: 20px;
+	background: #fffdf6ee;
+	border: 3px solid #fff7d9;
+}
+.living-garden .seed-packet {
+	min-height: 78px;
+	min-width: 72px;
+	padding: 6px 4px;
+	background: var(--card);
+	border: 2px solid #fff7d9;
+	border-radius: 16px;
+	box-shadow: var(--shadow);
+	flex-direction: column;
+	gap: 2px;
+}
+.living-garden .seed-packet b,
+.living-garden .seed-packet small {
+	font-size: 13px;
+	line-height: 1.1;
+}
+.living-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 10px;
+}
+.living-actions .primary,
+.living-actions .decorate-btn,
+.living-actions .secondary {
+	min-height: 52px;
+}
+.gift-prompt {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	padding: 10px;
+	border-radius: 18px;
+	background: #fff4c8;
+	border: 3px solid #fff7bd;
+	position: relative;
+	z-index: 5;
+	pointer-events: auto;
+}
+@keyframes drift {
+	50% {
+		transform: translate(10px, -8px);
+	}
+}
+@media (max-width: 900px) {
+	.world-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.worlds-stage {
+		grid-template-columns: 1fr;
+	}
+	.worlds-explorer {
+		height: 120px;
+		width: 110px;
+		justify-self: start;
+	}
+	.garden-dock {
+		grid-template-columns: 1fr;
+		justify-items: stretch;
+	}
+	.living-actions {
+		justify-content: center;
+	}
+}
+@media (max-width: 700px) {
+	.scene.chooser header.worlds-head,
+	.scene.flowers header.garden-head {
+		grid-template-columns: 1fr;
+		justify-items: center;
+	}
+	.living-scene {
+		min-height: 680px;
+		background-image: url("./art/garden-bg-portrait.webp");
+	}
+	.living-garden .plot:nth-child(1) {
+		left: 34%;
+		top: 42%;
+	}
+	.living-garden .plot:nth-child(2) {
+		left: 58%;
+		top: 40%;
+	}
+	.living-garden .plot:nth-child(3) {
+		left: 30%;
+		top: 52%;
+	}
+	.living-garden .plot:nth-child(4) {
+		left: 56%;
+		top: 50%;
+	}
+	.living-garden .plot:nth-child(5) {
+		left: 36%;
+		top: 62%;
+	}
+	.living-garden .plot:nth-child(6) {
+		left: 60%;
+		top: 60%;
+	}
+	.living-garden .plot:nth-child(7) {
+		left: 32%;
+		top: 74%;
+	}
+	.living-garden .plot:nth-child(8) {
+		left: 56%;
+		top: 76%;
+	}
+	.living-scene .garden-explorer {
+		left: 2%;
+		bottom: 3%;
+		width: 100px;
+		height: 128px;
+	}
+}
+@media (max-width: 360px) {
+	.world-grid {
+		grid-template-columns: 1fr;
+	}
+}
+@media (orientation: landscape) and (max-height: 500px) {
+	.world-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.world-card {
+		min-height: 112px;
+	}
+	.world-art {
+		height: 64px;
+	}
+	.living-scene {
+		min-height: 240px;
+		background-image: url("./art/garden-bg.webp");
+	}
+	.garden-dock {
+		grid-template-columns: minmax(150px, 200px) 1fr auto;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.living-garden .garden-decor .ambient,
+	.living-garden .plot.sparkle .bloom-art {
+		animation: none;
+		filter: none;
 	}
 }

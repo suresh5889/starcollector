@@ -29,6 +29,7 @@ test("a new garden starts empty with one patch of eight plots", () => {
 	expect(garden.patches[0]?.plots.every((plot) => plot.stage === "empty")).toBe(
 		true,
 	);
+	expect(garden.starterGiftGranted).toBe(false);
 });
 
 test("a newly collected star grants one cycling seed exactly once", () => {

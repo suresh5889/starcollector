@@ -24,10 +24,13 @@ async function enterName(
 }
 
 async function confirmFirstPlay(page: Page) {
-	const dialog = page.getByRole("dialog", { name: "Ready to play?" });
-	await expect(dialog).toBeVisible();
-	await dialog.getByRole("button", { name: "Play", exact: true }).click();
-	await expect(dialog).toBeHidden();
+	const chooser = page.getByRole("heading", {
+		name: "Choose Your Adventure",
+	});
+	if (!(await chooser.isVisible())) {
+		await button(page, "Choose Your Adventure").click();
+	}
+	await button(page, "Rainbow Adventure. Mixed questions").click();
 }
 
 async function currentGarden(page: Page) {
@@ -90,12 +93,17 @@ test("new player can open an empty garden, earn a seed, plant and water", async 
 	await enterName(page, "Maya", "Girl");
 	await button(page, "My garden").click();
 	await expect(page.getByRole("heading", { name: "My Garden" })).toBeVisible();
+	const gift = page.getByRole("button", { name: "OK", exact: true });
+	if (await gift.isVisible()) await gift.click();
 	await expect(page.locator(".plot")).toHaveCount(8);
-	await expect(page.locator(".seed-badge")).toContainText("0 seeds");
+	await expect(page.locator(".seed-badge")).toContainText("1 seed");
 	await expect(page.locator(".garden-badges .badge").nth(1)).toContainText(
 		"0 stars",
 	);
 	await expect(button(page, "Play & earn seeds")).toBeVisible();
+	await button(page, "Rose seeds, 1 available").click();
+	await button(page, "Plot 1, empty").click();
+	await button(page, "Plot 1, Rose sprout, water").click();
 	await button(page, "Play & earn seeds").click();
 	await confirmFirstPlay(page);
 	await button(page, "Star 1: Ready").click();
@@ -134,13 +142,13 @@ test("new player can open an empty garden, earn a seed, plant and water", async 
 	const garden = await currentGarden(page);
 	expect(garden.stars).toBe(1);
 	expect(garden.seeds.rose).toBe(0);
+	expect(garden.patches[0].plots[0].stage).toBe("bloomed");
 	expect(garden.patches[0].plots[1].stage).toBe("bloomed");
 });
 
 test("two profiles keep separate gardens across a switch", async ({ page }) => {
 	await page.goto("/");
 	await enterName(page, "Maya", "Girl");
-	await button(page, "Play").click();
 	await confirmFirstPlay(page);
 	await button(page, "Star 1: Ready").click();
 	const adventure = await page.evaluate(
@@ -167,7 +175,7 @@ test("two profiles keep separate gardens across a switch", async ({ page }) => {
 	await enterName(page, "Ravi", "Boy");
 	await button(page, "My garden").click();
 	await expect(page.locator(".plot.empty")).toHaveCount(8);
-	await expect(page.locator(".seed-badge")).toContainText("0 seeds");
+	await expect(page.locator(".seed-badge")).toContainText("1 seed");
 	await button(page, "Home").click();
 	await button(page, "Profiles").click();
 	await page
@@ -205,10 +213,10 @@ for (const [width, height] of [
 		expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
 		expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height);
 		await expect(button(page, "Decorate")).toBeVisible();
-		await expect(button(page, "Rose seeds, 0 available")).toBeVisible();
+		await expect(button(page, "Rose seeds, 1 available")).toBeVisible();
 		await play.click();
 		await expect(
-			page.getByRole("dialog", { name: "Ready to play?" }),
+			page.getByRole("heading", { name: "Choose Your Adventure" }),
 		).toBeVisible();
 	});
 }
@@ -250,14 +258,13 @@ test("decoration unlocks can be toggled and a full patch can grow", async ({
 }) => {
 	await page.goto("/");
 	await enterName(page, "Maya", "Girl");
-	await button(page, "Play").click();
 	await confirmFirstPlay(page);
 	await finishEasyRound(page);
 	await expect(page.locator(".unlock-toast")).toContainText(
 		"You unlocked a butterfly!",
 	);
 	await button(page, "My garden").click();
-	await expect(page.locator(".picket-fence")).toHaveCount(1);
+	await expect(page.locator(".living-scene")).toHaveCount(1);
 	await button(page, "Decorate").click();
 	const butterfly = page
 		.locator(".decor-card")
@@ -273,10 +280,7 @@ test("decoration unlocks can be toggled and a full patch can grow", async ({
 	await butterfly.click();
 	await button(page, "Close").click();
 	await button(page, "Play & earn seeds").click();
-	await page
-		.getByRole("dialog", { name: "Play again?" })
-		.getByRole("button", { name: "Play again", exact: true })
-		.click();
+	await button(page, "Rainbow Adventure. Mixed questions").click();
 	await finishEasyRound(page);
 	await expect(page.locator(".unlock-toast")).toContainText(
 		"You unlocked a birdhouse!",

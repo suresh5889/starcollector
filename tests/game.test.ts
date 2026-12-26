@@ -18,6 +18,9 @@ import {
 	modes,
 	questions,
 	questionsFor,
+	subjectPool,
+	subjects,
+	validateBank,
 } from "../src/questions";
 
 function launch(mode: "easy" | "medium" | "hard" = "easy"): State {
@@ -29,14 +32,19 @@ function launch(mode: "easy" | "medium" | "hard" = "easy"): State {
 
 test("every question has a unique ID, a hint and exactly one correct choice", () => {
 	expect(bank.size).toBe(questions.length);
-	expect(bank.size).toBe(600);
+	expect(questions.filter((q) => !q.id.startsWith("HW")).length).toBe(600);
+	expect(validateBank()).toEqual([]);
 	for (const mode of modes) {
 		const pool = questionsFor(mode);
-		expect(pool.length).toBe(200);
-		expect(new Set(pool.map((q) => q.id)).size).toBe(200);
+		expect(pool.length).toBeGreaterThanOrEqual(200);
+		expect(new Set(pool.map((q) => q.id)).size).toBe(pool.length);
 		for (const category of categories)
-			expect(pool.filter((q) => q.category === category)).toHaveLength(50);
+			expect(
+				pool.filter((q) => q.category === category).length,
+			).toBeGreaterThanOrEqual(50);
 		expect(new Set(pool.map((q) => q.category))).toEqual(new Set(categories));
+		for (const subject of subjects)
+			expect(subjectPool(mode, subject).length).toBeGreaterThanOrEqual(15);
 	}
 	for (const q of questions) {
 		expect(new Set(q.options).size).toBe(3);
@@ -68,14 +76,16 @@ test("two draws from a mode bank of 200 can pick different questions", () => {
 	}
 });
 
-test("shown questions are not redrawn until a mode bank is exhausted", () => {
+test("shown questions are not redrawn until a subject pool is exhausted", () => {
 	for (const mode of modes) {
 		let shown: string[] = [];
 		let last: Adventure | null = null;
 		const seen = new Set<string>();
-		const draws = questionsFor(mode).length / 5;
+		const draws = Math.min(
+			...subjects.map((subject) => subjectPool(mode, subject).length),
+		);
 		for (let i = 0; i < draws; i++) {
-			const next = createAdventure(last, mode, shown);
+			const next = createAdventure(last, mode, shown, "rainbow");
 			const ids = next.assignments.map((a) => a.questionId);
 			expect(ids.every((id) => !shown.includes(id))).toBe(true);
 			for (const id of ids) {
@@ -85,8 +95,7 @@ test("shown questions are not redrawn until a mode bank is exhausted", () => {
 			shown = nextShownIds(mode, shown, ids);
 			last = next;
 		}
-		expect(seen.size).toBe(questionsFor(mode).length);
-		const replay = createAdventure(last, mode, shown);
+		const replay = createAdventure(last, mode, shown, "rainbow");
 		expect(
 			replay.assignments.every((a) =>
 				questionsFor(mode).some((q) => q.id === a.questionId),
@@ -103,8 +112,8 @@ test("each draw covers all categories and at least one new question", () => {
 			const ids = next.assignments.map((a) => a.questionId);
 			expect(next.mode).toBe(mode);
 			expect(new Set(ids).size).toBe(5);
-			expect(new Set(ids.map((id) => bank.get(id)?.category))).toEqual(
-				new Set(categories),
+			expect(new Set(ids.map((id) => bank.get(id)?.subject))).toEqual(
+				new Set(subjects),
 			);
 			expect(ids.every((id) => bank.get(id)?.mode === mode)).toBe(true);
 			expect(
@@ -257,9 +266,7 @@ test("locked stars, retries, Home and Back preserve identity, choices and score"
 	expect(reduce({ ...home, save: saved }, { type: "resume" })).toEqual(
 		challenge,
 	);
-	expect(
-		reduce(back, { type: "start", adventure: createAdventure(null) }),
-	).toBe(back);
+	expect(reduce(back, { type: "choose" }).screen).toBe("chooser");
 });
 
 test("medium and hard allow one attempt and continue without a star", () => {
@@ -331,8 +338,17 @@ test("invalid saves recover safely, even when nested fields are malformed", () =
 			optionOrder: q.options,
 			starId: i + 1,
 		}));
+	const mathsOnly = questions
+		.filter((q) => q.mode === "easy" && q.subject === "maths")
+		.slice(0, 5)
+		.map((q, i) => ({
+			questionId: q.id,
+			optionOrder: q.options,
+			starId: i + 1,
+		}));
 	for (const patch of [
-		{ assignments: noShapes },
+		{ assignments: noShapes, world: undefined, legacyMixed: true },
+		{ assignments: mathsOnly, world: "rainbow" },
 		{ collectedStarIds: [1, 1] },
 		{ collectedStarIds: [2], resolvedStarIds: [2] },
 		{ activeStarId: 2 },

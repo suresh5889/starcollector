@@ -1,4 +1,13 @@
-import { bank, categories, type Mode, modes, questionsFor } from "./questions";
+import {
+	bank,
+	categories,
+	isWorldId,
+	type Mode,
+	modes,
+	type Subject,
+	subjects,
+	type WorldId,
+} from "./questions";
 
 export const storageKey = "nila-star-collector:v1";
 export const characters = ["nila", "violet", "rio"] as const;
@@ -8,6 +17,8 @@ export const questionLimitMs = 10000;
 type Assignment = { starId: number; questionId: string; optionOrder: string[] };
 export type Adventure = {
 	mode: Mode;
+	world: WorldId;
+	legacyMixed?: boolean;
 	assignments: Assignment[];
 	collectedStarIds: number[];
 	resolvedStarIds: number[];
@@ -18,6 +29,8 @@ export type Adventure = {
 	timerLeftMs?: number;
 	questionOpenedAt?: number;
 };
+
+export type ShownHistory = Record<Subject, string[]>;
 export type Save = {
 	schemaVersion: 2;
 	characterId: Character;
@@ -65,36 +78,92 @@ function sequential(ids: number[]): boolean {
 	return ids.every((id, i) => id === i + 1 && id <= stars.length);
 }
 
-function pickQuestion(
-	prefer: ReturnType<typeof questionsFor>,
-	fallback: ReturnType<typeof questionsFor>,
+export function emptyShownHistory(): ShownHistory {
+	return { maths: [], shapes: [], logic: [], colours: [], words: [] };
+}
+
+export function historyFromIds(ids: readonly string[]): ShownHistory {
+	const shown = emptyShownHistory();
+	for (const id of ids) {
+		const question = bank.get(id);
+		if (!question) continue;
+		if (!shown[question.subject].includes(id)) shown[question.subject].push(id);
+	}
+	return shown;
+}
+
+function shownSet(history: ShownHistory, subject: Subject): Set<string> {
+	return new Set(history[subject] ?? []);
+}
+
+function pickFromSubject(
+	mode: Mode,
+	subject: Subject,
+	history: ShownHistory,
 	used: Set<string>,
-	category?: (typeof categories)[number],
-	avoid?: Set<string>,
+	avoid: Set<string>,
 ) {
-	const match = (pool: ReturnType<typeof questionsFor>, skipAvoid: boolean) =>
-		pool.find(
-			(q) =>
-				!used.has(q.id) &&
-				(!category || q.category === category) &&
-				(!skipAvoid || !avoid?.has(q.id)),
-		);
+	const pool = [...bank.values()].filter(
+		(question) => question.mode === mode && question.subject === subject,
+	);
+	if (pool.length < 1) throw new Error("Not enough questions");
+	const shown = shownSet(history, subject);
+	const unused = pool.filter(
+		(question) => !shown.has(question.id) && !used.has(question.id),
+	);
+	const cycling = unused.length === 0;
+	const prefer = shuffle(
+		cycling ? pool.filter((q) => !used.has(q.id)) : unused,
+	);
+	const fallback = shuffle(pool.filter((q) => !used.has(q.id)));
 	return (
-		match(prefer, true) ??
-		match(prefer, false) ??
-		match(fallback, true) ??
-		match(fallback, false)
+		prefer.find((question) => !avoid.has(question.id)) ??
+		prefer[0] ??
+		fallback.find((question) => !avoid.has(question.id)) ??
+		fallback[0]
 	);
 }
 
 export function unusedQuestionIds(
 	mode: Mode,
 	shownIds: readonly string[] = [],
+	world: WorldId = "rainbow",
 ): string[] {
-	const shown = new Set(shownIds);
-	return questionsFor(mode)
-		.map((q) => q.id)
-		.filter((id) => !shown.has(id));
+	const history = historyFromIds(shownIds);
+	const pool =
+		world === "rainbow"
+			? [...bank.values()].filter((question) => question.mode === mode)
+			: [...bank.values()].filter(
+					(question) => question.mode === mode && question.subject === world,
+				);
+	return pool
+		.filter((question) => !shownSet(history, question.subject).has(question.id))
+		.map((question) => question.id);
+}
+
+export function nextShownHistory(
+	mode: Mode,
+	history: ShownHistory,
+	assignedIds: readonly string[],
+): ShownHistory {
+	const next = emptyShownHistory();
+	for (const subject of subjects) {
+		const bankIds = [...bank.values()]
+			.filter(
+				(question) => question.mode === mode && question.subject === subject,
+			)
+			.map((question) => question.id);
+		const known = new Set(bankIds);
+		const previous = (history[subject] ?? []).filter((id) => known.has(id));
+		const assigned = assignedIds.filter((id) => {
+			const question = bank.get(id);
+			return question?.mode === mode && question.subject === subject;
+		});
+		const unused = bankIds.filter((id) => !previous.includes(id));
+		const cycle = unused.length === 0 ? [] : previous;
+		next[subject] = [...new Set([...cycle, ...assigned])];
+	}
+	return next;
 }
 
 export function nextShownIds(
@@ -102,51 +171,43 @@ export function nextShownIds(
 	shownIds: readonly string[],
 	assignedIds: readonly string[],
 ): string[] {
-	const bankIds = questionsFor(mode).map((q) => q.id);
-	const known = new Set(bankIds);
-	const previous = shownIds.filter((id) => known.has(id));
-	const unused = bankIds.filter((id) => !previous.includes(id));
-	const cycle = unused.length === 0 ? [] : previous;
-	return [...new Set([...cycle, ...assignedIds.filter((id) => known.has(id))])];
+	const next = nextShownHistory(mode, historyFromIds(shownIds), assignedIds);
+	return subjects.flatMap((subject) => next[subject]);
+}
+
+function asShownHistory(shown: readonly string[] | ShownHistory): ShownHistory {
+	if ("maths" in shown) return shown;
+	return historyFromIds(shown);
 }
 
 export function createAdventure(
 	previous: Adventure | null,
 	mode: Mode = previous?.mode ?? "easy",
-	shownIds: readonly string[] = [],
+	shown: readonly string[] | ShownHistory = [],
+	world: WorldId = previous?.world ?? "rainbow",
 ): Adventure {
-	const all = questionsFor(mode);
-	const unusedIds = new Set(unusedQuestionIds(mode, shownIds));
-	const cycling = unusedIds.size === 0;
-	const prefer = shuffle(
-		cycling ? all : all.filter((question) => unusedIds.has(question.id)),
-	);
-	const fallback = shuffle(all);
+	const history = asShownHistory(shown);
 	const avoid = new Set(previous?.assignments.map((a) => a.questionId) ?? []);
 	const used = new Set<string>();
-	const picks = categories.map((category) => {
-		const question = pickQuestion(prefer, fallback, used, category, avoid);
-		if (!question) throw new Error("Not enough questions");
-		used.add(question.id);
-		return question;
-	});
-	const unusedByCategory = categories.map((category) => ({
-		category,
-		left: prefer.filter((q) => q.category === category && !used.has(q.id))
-			.length,
-	}));
-	unusedByCategory.sort((a, b) => b.left - a.left);
-	const extraCategory = unusedByCategory.find(
-		(entry) => entry.left > 0,
-	)?.category;
-	const extra =
-		pickQuestion(prefer, fallback, used, extraCategory, avoid) ??
-		pickQuestion(prefer, fallback, used, undefined, avoid);
-	if (!extra) throw new Error("Not enough questions");
+	const picks =
+		world === "rainbow"
+			? subjects.map((subject) => {
+					const question = pickFromSubject(mode, subject, history, used, avoid);
+					if (!question) throw new Error("Not enough questions");
+					used.add(question.id);
+					return question;
+				})
+			: Array.from({ length: stars.length }, () => {
+					const question = pickFromSubject(mode, world, history, used, avoid);
+					if (!question) throw new Error("Not enough questions");
+					used.add(question.id);
+					return question;
+				});
 	return {
 		mode,
+		world,
 		roundId: newRoundId(),
-		assignments: shuffle([...picks, extra]).map((q, i) => ({
+		assignments: shuffle(picks).map((q, i) => ({
 			starId: i + 1,
 			questionId: q.id,
 			optionOrder: shuffle(q.options),
@@ -206,10 +267,11 @@ export function startQuestionTimer(
 export function retuneAdventure(
 	current: Adventure,
 	mode: Mode,
-	shownIds: readonly string[] = [],
+	shown: readonly string[] | ShownHistory = [],
+	world: WorldId = current.world,
 ): Adventure {
-	if (current.mode === mode) return current;
-	return createAdventure(current, mode, shownIds);
+	if (current.mode === mode && current.world === world) return current;
+	return createAdventure(current, mode, shown, world);
 }
 
 function readAdventure(
@@ -229,6 +291,12 @@ function readAdventure(
 	const mode = modes.includes(data.mode as Mode)
 		? (data.mode as Mode)
 		: fallbackMode;
+	const storedWorld = isWorldId((data as { world?: unknown }).world)
+		? ((data as { world: WorldId }).world as WorldId)
+		: undefined;
+	const legacyMixed =
+		Boolean((data as { legacyMixed?: unknown }).legacyMixed) || !storedWorld;
+	const world = storedWorld ?? "rainbow";
 	const assignments = data.assignments;
 	const collectedStarIds = data.collectedStarIds;
 	const resolvedStarIds = Array.isArray(data.resolvedStarIds)
@@ -254,7 +322,8 @@ function readAdventure(
 	)
 		return null;
 	const seen = new Set<string>();
-	const covered = new Set<string>();
+	const coveredCategories = new Set<string>();
+	const coveredSubjects = new Set<string>();
 	for (const [i, a] of assignments.entries()) {
 		const q = bank.get(a.questionId);
 		if (
@@ -267,12 +336,23 @@ function readAdventure(
 			!q.options.every((o) => a.optionOrder.includes(o))
 		)
 			return null;
+		if (!legacyMixed && world !== "rainbow" && q.subject !== world) return null;
 		seen.add(q.id);
-		covered.add(q.category);
+		coveredCategories.add(q.category);
+		coveredSubjects.add(q.subject);
 	}
-	if (covered.size !== categories.length) return null;
+	if (legacyMixed && coveredCategories.size !== categories.length) return null;
+	if (
+		!legacyMixed &&
+		world === "rainbow" &&
+		(coveredSubjects.size !== subjects.length ||
+			subjects.some((subject) => !coveredSubjects.has(subject)))
+	)
+		return null;
 	return {
 		mode,
+		world,
+		legacyMixed: legacyMixed || undefined,
 		assignments: assignments.map(({ starId, questionId, optionOrder }) => ({
 			starId,
 			questionId,
@@ -313,7 +393,7 @@ export function restore(raw: string | null): Save {
 }
 
 export type Screen =
-	"welcome" | "garden" | "challenge" | "complete" | "flowers";
+	"welcome" | "chooser" | "garden" | "challenge" | "complete" | "flowers";
 export type State = {
 	save: Save;
 	screen: Screen;
@@ -327,7 +407,7 @@ type Event =
 	| { type: "start"; adventure: Adventure }
 	| { type: "retune"; adventure: Adventure }
 	| { type: "finish"; finishedAt: number }
-	| { type: "home" | "resume" | "flowers" | "back" | "continue" }
+	| { type: "home" | "resume" | "flowers" | "back" | "continue" | "choose" }
 	| { type: "open"; star: number }
 	| { type: "answer"; star: number; option: string }
 	| { type: "timeout"; star: number };
@@ -386,7 +466,6 @@ export function reduce(state: State, action: Event): State {
 				},
 			};
 		case "start":
-			if (a && resolved !== stars.length) return state;
 			return {
 				screen: "garden",
 				save: { ...save, adventure: action.adventure },
@@ -397,6 +476,11 @@ export function reduce(state: State, action: Event): State {
 				...state,
 				wrong: undefined,
 				save: { ...save, adventure: action.adventure },
+			};
+		case "choose":
+			return {
+				screen: "chooser",
+				save: a ? { ...save, adventure: pauseQuestionTimer(a) } : save,
 			};
 		case "home":
 			return {

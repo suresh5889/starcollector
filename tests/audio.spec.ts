@@ -75,10 +75,12 @@ async function enterName(page: Page, name = "Maya") {
 }
 
 async function confirmFirstPlay(page: Page) {
-	const dialog = page.getByRole("dialog", { name: "Ready to play?" });
-	await expect(dialog).toBeVisible();
-	await dialog.getByRole("button", { name: "Play", exact: true }).click();
-	await expect(dialog).toBeHidden();
+	await page
+		.getByRole("button", {
+			name: "Rainbow Adventure. Mixed questions",
+			exact: true,
+		})
+		.click();
 }
 
 function state(page: Page) {
@@ -107,12 +109,14 @@ test("each activation sounds once; cues follow the game transitions", async ({
 	};
 	await enterName(page);
 	await page.evaluate(() => window.meter.notes.splice(0));
+	await press("Choose Your Adventure");
 	await press("Easy, Ages 3–5");
 	const opening = [60, 64, 67, 74, 67];
-	await press("Play");
 	await page
-		.getByRole("dialog", { name: "Ready to play?" })
-		.getByRole("button", { name: "Play", exact: true })
+		.getByRole("button", {
+			name: "Rainbow Adventure. Mixed questions",
+			exact: true,
+		})
 		.click();
 	const startNotes = await page.evaluate(() => window.meter.notes.splice(0));
 	expect(startNotes.length, "Play").toBe(1 + 2 * opening.length);
@@ -153,16 +157,8 @@ test("each activation sounds once; cues follow the game transitions", async ({
 	}
 	await press("My garden");
 	await press("Home");
-	await press("Play again");
-	await press("Cancel");
-	await press("Play again");
-	await page
-		.getByRole("dialog")
-		.getByRole("button", { name: "Play again" })
-		.click();
-	expect(await page.evaluate(() => window.meter.notes.length)).toBe(
-		1 + 2 * opening.length,
-	);
+	await press("Play again", opening);
+	expect(await page.evaluate(() => window.meter.notes.length)).toBe(0);
 	expect(await page.evaluate(() => window.meter.loops)).toEqual([30.72]);
 });
 
@@ -176,7 +172,9 @@ test("mute persists; music resumes once, and never plays while hidden", async ({
 	await page.reload();
 	await enterName(page);
 	await expect(toggle).toHaveAttribute("aria-pressed", "true");
-	await page.getByRole("button", { name: "Play", exact: true }).press("Enter");
+	await page
+		.getByRole("button", { name: "Choose Your Adventure", exact: true })
+		.press("Enter");
 	await confirmFirstPlay(page);
 	expect(await state(page)).toBe("idle");
 	await toggle.press("Enter");

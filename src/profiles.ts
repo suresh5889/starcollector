@@ -1,9 +1,12 @@
 import {
+	emptyShownHistory,
 	ensureRoundId,
 	fresh,
+	historyFromIds,
 	legacyRoundId,
 	restore,
 	type Save,
+	type ShownHistory,
 	storageKey,
 } from "./game";
 import {
@@ -18,14 +21,21 @@ import {
 	type Gender,
 	isGender,
 } from "./player";
-import { type Mode, modes } from "./questions";
+import {
+	isWorldId,
+	type Mode,
+	modes,
+	type Subject,
+	subjects,
+	type WorldId,
+} from "./questions";
 
 export const profilesKey = "star-collector:profiles";
 export const resultsKey = "star-collector:results";
 export const currentProfileKey = "star-collector:current-profile";
 export const topCount = 5;
 
-export type ShownByMode = Record<Mode, string[]>;
+export type ShownByMode = Record<Mode, ShownHistory>;
 
 export type Profile = {
 	id: string;
@@ -35,12 +45,28 @@ export type Profile = {
 	bestScore: number | null;
 	bestTimeMs: number | null;
 	shown: ShownByMode;
+	preferredDifficulty: Mode;
 	gardenStars: number;
 	garden: GardenState;
 };
 
 export function emptyShown(): ShownByMode {
-	return { easy: [], medium: [], hard: [] };
+	return {
+		easy: emptyShownHistory(),
+		medium: emptyShownHistory(),
+		hard: emptyShownHistory(),
+	};
+}
+
+function asIds(value: unknown): string[] {
+	if (!Array.isArray(value)) return [];
+	return [
+		...new Set(
+			value.filter(
+				(id): id is string => typeof id === "string" && Boolean(id.trim()),
+			),
+		),
+	];
 }
 
 function readShown(value: unknown): ShownByMode {
@@ -48,17 +74,22 @@ function readShown(value: unknown): ShownByMode {
 	if (!value || typeof value !== "object") return shown;
 	const data = value as Partial<Record<Mode, unknown>>;
 	for (const mode of modes) {
-		const ids = data[mode];
-		if (!Array.isArray(ids)) continue;
-		shown[mode] = [
-			...new Set(
-				ids.filter(
-					(id): id is string => typeof id === "string" && Boolean(id.trim()),
-				),
-			),
-		];
+		const entry = data[mode];
+		if (Array.isArray(entry)) {
+			shown[mode] = historyFromIds(asIds(entry));
+			continue;
+		}
+		if (!entry || typeof entry !== "object") continue;
+		const bySubject = entry as Partial<Record<Subject, unknown>>;
+		for (const subject of subjects) {
+			shown[mode][subject] = asIds(bySubject[subject]);
+		}
 	}
 	return shown;
+}
+
+function shownIsEmpty(history: ShownHistory): boolean {
+	return subjects.every((subject) => history[subject].length === 0);
 }
 
 function readGardenStars(value: unknown, save: Save): number {
@@ -97,6 +128,7 @@ export type Result = {
 	score: number;
 	timeMs: number;
 	mode: Mode;
+	world: WorldId;
 	finishedAt: number;
 };
 
@@ -138,9 +170,9 @@ export function restoreStore(raw: string | null): ProfileStore {
 			const restored = restore(JSON.stringify(entry.save ?? null));
 			const shown = readShown(entry.shown);
 			let adventure = restored.adventure;
-			if (adventure && shown[adventure.mode].length === 0) {
-				shown[adventure.mode] = adventure.assignments.map(
-					(assignment) => assignment.questionId,
+			if (adventure && shownIsEmpty(shown[adventure.mode])) {
+				shown[adventure.mode] = historyFromIds(
+					adventure.assignments.map((assignment) => assignment.questionId),
 				);
 			}
 			if (adventure) {
@@ -161,6 +193,11 @@ export function restoreStore(raw: string | null): ProfileStore {
 				bestScore: readBest(entry.bestScore),
 				bestTimeMs: readBest(entry.bestTimeMs),
 				shown,
+				preferredDifficulty: modes.includes(
+					(entry as { preferredDifficulty?: Mode }).preferredDifficulty as Mode,
+				)
+					? (entry as { preferredDifficulty: Mode }).preferredDifficulty
+					: (adventure?.mode ?? "easy"),
 				gardenStars: garden.stars,
 				garden,
 			});
@@ -211,6 +248,7 @@ export function restoreResults(raw: string | null): Result[] {
 				score,
 				timeMs,
 				mode: entry.mode,
+				world: isWorldId(entry.world) ? entry.world : "rainbow",
 				finishedAt,
 			});
 		}
@@ -231,10 +269,12 @@ export function topResults(
 	results: Result[],
 	count = topCount,
 	mode?: Mode,
+	world?: WorldId,
 ): Result[] {
-	const pool = mode
-		? results.filter((result) => result.mode === mode)
-		: results;
+	const pool = results.filter(
+		(result) =>
+			(!mode || result.mode === mode) && (!world || result.world === world),
+	);
 	return rankResults(pool).slice(0, count);
 }
 
@@ -286,6 +326,7 @@ export function createProfile(
 		bestScore: null,
 		bestTimeMs: null,
 		shown: emptyShown(),
+		preferredDifficulty: "easy",
 		gardenStars: garden.stars,
 		garden,
 	};
@@ -424,6 +465,7 @@ export function recordFinishedGame(
 	timeMs: number,
 	mode: Mode,
 	finishedAt: number,
+	world: WorldId = "rainbow",
 ): { store: ProfileStore; results: Result[] } {
 	const result: Result = {
 		id: newId(),
@@ -432,6 +474,7 @@ export function recordFinishedGame(
 		score,
 		timeMs,
 		mode,
+		world,
 		finishedAt,
 	};
 	const nextResults = [...results, result];

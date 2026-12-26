@@ -163,6 +163,7 @@ test("deleting a profile removes its save and results and keeps the others", () 
 			score: 5,
 			timeMs: 18000,
 			mode: "easy" as const,
+			world: "rainbow" as const,
 			finishedAt: 1,
 		},
 		{
@@ -172,6 +173,7 @@ test("deleting a profile removes its save and results and keeps the others", () 
 			score: 4,
 			timeMs: 20000,
 			mode: "medium" as const,
+			world: "rainbow" as const,
 			finishedAt: 2,
 		},
 	];

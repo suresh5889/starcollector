@@ -1,7 +1,10 @@
 import { type Character, stars } from "./game";
 
 const images = import.meta.glob<string>(
-	["./art/*.webp", "!./art/{sign,meadow*,trail*,clearing}.webp"],
+	[
+		"./art/*.webp",
+		"!./art/{sign,meadow*,trail*,clearing,worlds-bg,garden-bg*}.webp",
+	],
 	{ eager: true, import: "default" },
 );
 export function Art({
