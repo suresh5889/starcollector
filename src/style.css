@@ -1268,6 +1268,10 @@ aside {
 		animation: none;
 		transition: none;
 	}
+	button:hover:enabled,
+	.living-garden .plot:hover:enabled {
+		transform: none;
+	}
 }
 
 @media (max-aspect-ratio: 1 / 1) {
@@ -2564,6 +2568,12 @@ dialog.decorate-prompt::backdrop {
 }
 .living-garden .plot:active:enabled {
 	transform: scale(0.96);
+}
+@media (prefers-reduced-motion: reduce) {
+	button:hover:enabled,
+	.living-garden .plot:hover:enabled {
+		transform: none;
+	}
 }
 .living-garden .plot:focus-visible {
 	outline-offset: 2px;
